@@ -22,6 +22,7 @@ import { handleObjectDeletionMessage } from './model/objects';
 import { handleIncomeSDALINF, handleIncomeTargetCNF } from './model/target';
 
 import { handleUnsafeTerrainMessage } from './features/terrain-safety/handlers';
+import { createImageryClient } from './features/Imagery/client';
 
 import { addInboundMessage } from './features/messages/slice';
 import { showError, showNotification } from './features/snackbar/actions';
@@ -43,6 +44,11 @@ const { dispatch, getState } = store;
  * @type {MessageHub}
  */
 const messageHub = new MessageHub();
+
+/**
+ * Exchanges the Jetson image messages with the server.
+ */
+export const imageryClient = createImageryClient(messageHub, dispatch);
 
 /* eslint-disable object-shorthand */
 messageHub.registerNotificationHandlers({
@@ -90,10 +96,32 @@ messageHub.registerNotificationHandlers({
   },
   'UAV-INF': (message) =>
     flock.handleUAVInformationMessage(message.body, dispatch),
+  'X-JETSON-DOWNLOAD-PROGRESS': (message) =>
+    imageryClient.handleDownloadProgress(message.body),
   'X-DBG-REQ': (message) =>
     handleDebugRequest(message.body, messageHub.execute.sendDebugMessage),
   'X-TARGET-CNF': (message) =>
     handleIncomeTargetCNF(message.body.coords, dispatch),
+  'X-TERRAIN-GRID-RESP': (message) => {
+    // Progress while the server prepares the terrain for a new Origin
+    // ("Terrain preparation..." -> "Terrain ready"). The final "ready" body
+    // has no progress field and is ignored; "Terrain ready" arrives as 100%.
+    const body = message.body;
+    if (body && body.status === 'progress') {
+      dispatch(
+        showNotification({
+          message:
+            body.progress > 0 && body.progress < 100
+              ? `Terrain preparation: ${body.progress}% - ${body.message}`
+              : body.message,
+          semantics:
+            body.progress >= 100
+              ? MessageSemantics.SUCCESS
+              : MessageSemantics.INFO,
+        })
+      );
+    }
+  },
   'X-TERRAIN-UNSAFE-AREA-RESP': (message) =>
     handleUnsafeTerrainMessage(message.body, dispatch),
   'X-SDAL-HEL': (message) => handleIncomeSDALINF(message.body, dispatch),

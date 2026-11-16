@@ -146,6 +146,11 @@ UAV_CURVE_LOOKAHEAD_M = 0.0
 # Print real UAV-to-bot separation for every moving command. This prints once
 # per bot control tick; set False only when a quiet console is required.
 BOT_SYNC_DEBUG = True
+# Phase E trace (runner tick E1..E5 in tasks/runner.py + uav/guidance.py).
+# The runner ticks ~10x/s per UAV, so one full E1..E5 block is printed per UAV
+# at most every PHASE_E_DEBUG_INTERVAL_S seconds. Set False to silence it.
+PHASE_E_DEBUG = True
+PHASE_E_DEBUG_INTERVAL_S = 1.0
 
 # A fixed-wing can't turn on a dime, so a wide switch radius issues the next
 # CSV point's command while still approaching the current one -- turn

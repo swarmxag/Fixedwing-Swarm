@@ -14,17 +14,18 @@ and `referenceSource` says which one a threshold was built from:
 ``uav_home`` / ``swarm_home`` (the lowest home of all UAVs, used for the Origin-level
 threshold) / ``origin_corner`` (no UAV position known yet).
 
-`safetyAltitude` (the drone height) follows three stages per UAV, driven by the operator's Takeoff
-command and by telemetry -- never by "height == 0":
+`safetyAltitude` (the drone height) follows three stages per UAV, driven by the operator's
+"Calculate" button and by telemetry -- never by "height == 0":
 
-1. ``pre_takeoff`` -- no Takeoff command yet: a fixed default of 50 m, so terrain
+1. ``pre_takeoff`` -- nothing calculated yet: a fixed default of 50 m, so terrain
    safety information can be shown in the GCS before takeoff
    (altitudeSource ``initial_50m``).
-2. ``climbing_to_takeoff_altitude`` -- from the moment ``X-UAV-TAKEOFF`` is
-   received until the UAV's height above home (AHL) reaches the commanded
-   altitude: exactly the commanded ``alt`` (altitudeSource ``takeoff_altitude``),
-   whatever the AHL is meanwhile. The command itself is the trigger: nothing
-   waits for the UAV to move.
+2. ``climbing_to_takeoff_altitude`` -- from the moment the GCS "Calculate"
+   button sends ``X-TERRAIN-CALC-REQ`` (for every UAV) until the UAV's height
+   above home (AHL) reaches that altitude: exactly that ``alt`` (altitudeSource
+   ``takeoff_altitude``), whatever the AHL is meanwhile. The button itself is
+   the trigger: nothing waits for the UAV to move. The ``X-UAV-TAKEOFF``
+   command only flies; it does not change terrain safety.
 3. ``flying`` -- once AHL has reached the commanded altitude: the actual AHL from
    telemetry (altitudeSource ``telemetry_agl``), recalculated only when it moves
    by at least ALTITUDE_RECALC_THRESHOLD from the value last used.
@@ -37,6 +38,7 @@ telemetry updates.
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 from enum import Enum
@@ -61,6 +63,8 @@ __all__ = (
 )
 
 EVENT_TYPE = "X-TERRAIN-SAFETY-THRESHOLD-RESP"
+
+_log = logging.getLogger(__name__)
 
 # Safety altitude used until a Takeoff command exists (stage 1). Only a default:
 # the first Takeoff command replaces it.
@@ -196,6 +200,9 @@ class _UAVState:
     calc_agl: Optional[float] = None  # AHL the current stage-3 threshold was computed from
     home: Optional[Tuple[float, float]] = None  # where it stood before its Takeoff command
     home_terrain: Optional[float] = None  # terrain elevation at `home` (m AMSL), from the grid
+    # last position seen on the ground and not armed: the next takeoff's home when the
+    # takeoff is only noticed from telemetry (no Takeoff command)
+    ground_position: Optional[Tuple[float, float]] = None
 
     @property
     def phase(self) -> FlightPhase:
@@ -213,10 +220,36 @@ class TerrainSafetyTracker:
     dropped by `clear_origin()`. What belongs to a UAV (its Takeoff command and
     flight stage) is NOT: changing the Origin while a UAV is climbing or flying
     does not un-take-off it. `reset()` drops everything.
+
+    Two kinds of state are kept apart on purpose:
+
+    * the PLANNING Origin (`origin_fingerprint`, `reference_*`, the per-Origin
+      grid lookup) -- replaced by every "Set Origin";
+    * each UAV's HOME (`_UAVState.home` / `home_terrain`) -- the first ground
+      position, then replaced ONLY by a takeoff (the Takeoff command, or a
+      takeoff noticed from telemetry). Landing and "Set Origin" never touch it.
     """
 
     def __init__(self) -> None:
+        # Terrain source for UAV homes that does NOT depend on the planning Origin
+        # (set once by the terrain extension; survives `clear_origin()` / `reset()`).
+        self._home_lookup: Optional[Callable[[float, float], Optional[float]]] = None
         self.reset()
+
+    def set_home_terrain_lookup(
+        self, lookup: Optional[Callable[[float, float], Optional[float]]]
+    ) -> None:
+        """Terrain source used to read the elevation at a UAV's home, independent of
+        which planning Origin (and grid) is currently active."""
+        self._home_lookup = lookup
+
+    def saved_homes(self) -> Dict[str, Tuple[Tuple[float, float], Optional[float]]]:
+        """{uav_id: ((lat, lon), homeTerrainAMSL or None)} for every UAV with a home."""
+        return {
+            uav_id: (st.home, st.home_terrain)
+            for uav_id, st in self._uavs.items()
+            if st.home is not None
+        }
 
     def reset(self) -> None:
         self._uavs: Dict[str, _UAVState] = {}
@@ -252,15 +285,24 @@ class TerrainSafetyTracker:
         `reference_terrain_elevation` / `reference_location` describe the corner of
         the Origin area: the fallback used until a UAV's own home is known.
         `home_terrain_lookup(lat, lon)` gives the terrain elevation at a UAV's home
-        from this Origin's terrain grid (None outside the grid)."""
+        from this Origin's terrain grid (None outside the grid). It is only a
+        source for homes still being tracked BEFORE takeoff.
+
+        A new Origin NEVER touches a UAV's home position or home terrain -- not even
+        to fill in a missing terrain value. A home belongs to the UAV's Takeoff, not
+        to the planning area."""
         self.clear_origin()
         self.origin_fingerprint = origin_fingerprint
         self.reference_location = reference_location
         self.safety_margin = parse_safety_margin(safety_margin)
         self._home_terrain_lookup = home_terrain_lookup
-        # UAV homes belong to the UAVs, but their terrain elevation to this Origin's grid
-        for st in self._uavs.values():
-            st.home_terrain = self._lookup_home_terrain(st.home) if st.home else None
+        for uav_id, (home, terrain) in self.saved_homes().items():
+            shown = "unavailable" if terrain is None else f"{terrain:.1f} m"
+            _log.info(
+                "[HOME] Set Origin (planning origin %s): UAV %s saved home unchanged "
+                "(lat=%.7f lon=%.7f, homeTerrainAMSL=%s)",
+                origin_fingerprint, uav_id, home[0], home[1], shown,
+            )
         if _is_number(reference_terrain_elevation):
             self.reference_terrain_elevation = float(reference_terrain_elevation)  # type: ignore[arg-type]
             self.active = True
@@ -269,24 +311,77 @@ class TerrainSafetyTracker:
     # -- home terrain -----------------------------------------------------------
 
     def _lookup_home_terrain(self, position: Optional[Tuple[float, float]]) -> Optional[float]:
-        if position is None or self._home_terrain_lookup is None:
+        """Terrain elevation at a home position: the Origin-independent home source
+        first, then the current Origin's grid. None = unavailable (never 0)."""
+        if position is None:
             return None
-        value = self._home_terrain_lookup(position[0], position[1])
-        return float(value) if _is_number(value) else None
+        for lookup in (self._home_lookup, self._home_terrain_lookup):
+            if lookup is None:
+                continue
+            try:
+                value = lookup(position[0], position[1])
+            except Exception:
+                _log.exception("[HOME] terrain lookup failed at (%s, %s)", *position)
+                continue
+            if _is_number(value):
+                return float(value)
+        return None
 
-    def _latch_home(self, st: _UAVState, position: Any) -> bool:
-        """Records the UAV's home from its position (first valid one, or a new one
-        if it was carried > HOME_RELATCH_DISTANCE_M away). Returns whether the
-        terrain elevation at its home changed."""
+    def _latch_home(self, st: _UAVState, position: Any, uav_id: str = "?") -> bool:
+        """PRE-TAKEOFF only: records the UAV's FIRST home from its position and
+        retries a terrain elevation that was unavailable. A home that has a terrain
+        elevation is never moved here -- only a takeoff moves it (see
+        `_establish_home`), not landing, Set Origin or being carried elsewhere.
+        Returns whether the terrain elevation at its home changed."""
         if not _valid_position(position):
             return False
         here = (float(position[0]), float(position[1]))
-        if st.home is not None and _distance_m(st.home, here) < HOME_RELATCH_DISTANCE_M:
+        if st.home is not None and st.home_terrain is not None:
             return False
+        if st.home is not None and _distance_m(st.home, here) < HOME_RELATCH_DISTANCE_M:
+            st.home_terrain = self._lookup_home_terrain(st.home)  # still unknown: try again
+            if st.home_terrain is not None:
+                self._log_home("terrain resolved (pre-takeoff)", uav_id, st)
+            return st.home_terrain is not None
         previous = st.home_terrain
         st.home = here
         st.home_terrain = self._lookup_home_terrain(here)
+        self._log_home("latched (pre-takeoff)", uav_id, st)
         return st.home_terrain != previous
+
+    def _establish_home(self, st: _UAVState, position: Any, uav_id: str) -> bool:
+        """Takeoff workflow: the position the UAV takes off from becomes its home.
+        Same place as the provisional home -> the saved terrain is kept unless the
+        lookup returns a fresh value (an unavailable lookup never wipes a valid
+        elevation). A different place -> a new home with its own elevation, which
+        is reported as unavailable (None) rather than carried over from elsewhere."""
+        if not _valid_position(position):
+            if st.home is None:
+                _log.warning("[HOME] Takeoff for UAV %s: no valid position, home not established", uav_id)
+            return False
+        here = (float(position[0]), float(position[1]))
+        previous = (st.home, st.home_terrain)
+        same_place = st.home is not None and _distance_m(st.home, here) < HOME_RELATCH_DISTANCE_M
+        looked_up = self._lookup_home_terrain(here)
+        if same_place:
+            if looked_up is not None:
+                st.home_terrain = looked_up
+        else:
+            st.home, st.home_terrain = here, looked_up
+        self._log_home("established by Takeoff", uav_id, st)
+        if st.home_terrain is None:
+            _log.warning("[HOME] UAV %s: homeTerrainAMSL unavailable at (%.7f, %.7f)", uav_id, *st.home)
+        return (st.home, st.home_terrain) != previous
+
+    @staticmethod
+    def _log_home(what: str, uav_id: str, st: _UAVState) -> None:
+        if st.home is None:
+            return
+        terrain = "unavailable" if st.home_terrain is None else f"{st.home_terrain:.1f} m"
+        _log.info(
+            "[HOME] UAV %s home %s: lat=%.7f lon=%.7f homeTerrainAMSL=%s",
+            uav_id, what, st.home[0], st.home[1], terrain,
+        )
 
     def _swarm_reference(self, wanted: Optional[set] = None) -> Tuple[float, Tuple[float, float], str]:
         """The Origin-level reference: the LOWEST home terrain among the UAVs with a
@@ -425,7 +520,13 @@ class TerrainSafetyTracker:
         ids = [str(i) for i in uav_ids]
         for uav_id in ids:
             st = self._uavs.setdefault(uav_id, _UAVState())
-            if positions and st.home is None and self._latch_home(st, positions.get(uav_id)):
+            # The Takeoff command establishes the home from where the UAV stands now --
+            # unless it already took off (climbing/flying): its home stays where it left.
+            if (
+                positions
+                and st.phase is FlightPhase.PRE_TAKEOFF
+                and self._establish_home(st, positions.get(uav_id), uav_id)
+            ):
                 self._origin_dirty = True
             st.takeoff_alt = altitude  # from here on the home is frozen (phase is no longer pre-takeoff)
             st.reached = False
@@ -448,9 +549,11 @@ class TerrainSafetyTracker:
         altitude, landing, a new home, or an in-flight AHL change of at least
         ALTITUDE_RECALC_THRESHOLD -- else None.
 
-        While the UAV is still before its Takeoff command (and not seen flying),
-        its position is its home: the terrain elevation there is the reference of
-        its threshold. The home is fixed from the Takeoff command on.
+        The home changes ONLY at a takeoff: the first home is the UAV's first
+        ground position; after that a new home is set by the Takeoff command
+        (`command_takeoff`) or, for a takeoff noticed only from telemetry, from
+        the place it last stood disarmed on the ground. Landing, Set Origin and
+        moving on the ground never change it.
 
         While climbing, AHL is only compared with the commanded altitude; it
         never changes the safety altitude.
@@ -462,18 +565,16 @@ class TerrainSafetyTracker:
             st = self._uavs[uav_id] = _UAVState()
         st.current_agl = ahl
 
-        if st.phase is FlightPhase.PRE_TAKEOFF and not airborne and self._latch_home(st, position):
-            changed = True
-            self._origin_dirty = True
+        if st.phase is FlightPhase.PRE_TAKEOFF and not airborne:
+            if armed is not True and _valid_position(position):
+                st.ground_position = (float(position[0]), float(position[1]))  # type: ignore[index]
+            if self._latch_home(st, position, uav_id):
+                changed = True
+                self._origin_dirty = True
 
         if st.reached:
             if armed is False:
-                # Landed: back to "no Takeoff command" (the command was consumed),
-                # and the place it landed on will be its next home.
-                st.takeoff_alt, st.reached, st.calc_agl = None, False, None
-                st.home = st.home_terrain = None
-                self._origin_dirty = True
-                self._refresh_commanded_altitude()
+                self._landed(st, uav_id, position)
                 changed = True
             elif needs_recalculation(st.calc_agl, ahl):
                 st.calc_agl = ahl
@@ -486,10 +587,24 @@ class TerrainSafetyTracker:
             # Seen flying with no Takeoff command on record (launched some other
             # way, or the server restarted mid-flight): the 50 m default would
             # be wrong for a UAV that is already up there, so use telemetry.
+            # If it was seen on the ground first, this takeoff sets its home.
+            if st.ground_position is not None and self._establish_home(st, st.ground_position, uav_id):
+                self._origin_dirty = True
             st.reached, st.calc_agl = True, ahl
             changed = True
 
         return self.uav_payload(uav_id) if changed else None
+
+    def _landed(self, st: _UAVState, uav_id: str, position: Any) -> None:
+        """Back to "no Takeoff command" (the command was consumed). The home is
+        KEPT: only the next takeoff sets a new one -- from where it landed."""
+        st.takeoff_alt, st.reached, st.calc_agl = None, False, None
+        st.ground_position = (
+            (float(position[0]), float(position[1])) if _valid_position(position) else None
+        )
+        _log.info("[HOME] UAV %s landed: home kept until its next takeoff", uav_id)
+        self._origin_dirty = True  # the commanded altitude (Origin-level threshold) may change
+        self._refresh_commanded_altitude()
 
     def _refresh_commanded_altitude(self) -> None:
         if not any(s.takeoff_alt is not None for s in self._uavs.values()):
@@ -613,10 +728,10 @@ def on_uav_status_updated(app: Any, uav_ids: Iterable[str]) -> None:
 
 
 def on_takeoff_commanded(app: Any, altitude: Any, uav_ids: Iterable[str]) -> None:
-    """Called the moment ``X-UAV-TAKEOFF`` is received (with its ``alt``), before
-    the UAV has moved. Updates the safety altitude and schedules the new
-    threshold for broadcast right away. Empty `uav_ids` means every UAV. Never
-    raises: a fault here must not get in the way of the takeoff itself.
+    """Called the moment the GCS "Calculate" button sends ``X-TERRAIN-CALC-REQ``
+    (with its ``alt``; ext/terrain.py). Updates the safety altitude as a Takeoff
+    to that altitude would, and schedules the new threshold for broadcast right
+    away. Empty `uav_ids` means every UAV. Never raises.
     """
     try:
         ids = [str(i) for i in uav_ids]

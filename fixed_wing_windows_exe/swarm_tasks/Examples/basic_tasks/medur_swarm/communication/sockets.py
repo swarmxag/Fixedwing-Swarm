@@ -134,6 +134,14 @@ def _command_listener():
         pending_command.data = data
         pending_command.address = address
         pending_command.seq += 1
+        print("\n" + "#" * 70)
+        print(
+            f"[PHASE D | Step 10] sock2:12008 RECEIVED {len(data)} bytes "
+            f"from {address[0]}:{address[1]}"
+        )
+        print(f"    raw  = {data!r}")
+        print(f"    mailbox seq -> {pending_command.seq}  (main loop last_seq = {state.last_seq})")
+        print("#" * 70)
 
 
 def start_listener_threads():

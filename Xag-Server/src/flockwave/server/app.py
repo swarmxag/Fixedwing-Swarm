@@ -1190,6 +1190,16 @@ class SkybrushServer(DaemonApp):
         result = ""
         msg = parameters["message"].lower()
         # print(f"[GUI->SERVER] command={msg} parameters={parameters}")
+        if msg == "goal":
+            print("\n" + "=" * 70)
+            print("[PHASE C | Step 7] GCS -> Xag-Server : X-UAV-socket 'goal' received")
+            print(f"    sender     = {getattr(sender, 'id', sender)}")
+            print(f"    ids        = {parameters.get('ids')}")
+            print(f"    coords     = {parameters.get('coords')}   ([lon, lat] from map)")
+            print(f"    radius     = {parameters.get('radius')!r}")
+            print(f"    Direction  = {parameters.get('Direction')!r}")
+            print(f"    full body  = {parameters}")
+            print("=" * 70)
 
         if msg == "master":
             result = master(int(parameters.get("ids", "")[0]))
@@ -1383,24 +1393,35 @@ class SkybrushServer(DaemonApp):
             result = specific_bot_goal_socket(parameters["uav"], parameters["goal"])
 
         if msg == "goal":
+            print(f"[PHASE C | Step 8] origin check : origin = {get_origin()}")
             if get_origin() is None:
+                print("[PHASE C | Step 8] FAIL origin not set -> reply 'origin_not_set' (nothing sent to swarm)")
                 print("[origin reminder] Set Origin/Geofence before sending goal")
                 result = "origin_not_set"
             else:
-                # requested_ids non-empty means the operator targeted a specific
-                # UAV subset (e.g. just UAV3) rather than the whole swarm -- in
-                # that case skip stop_socket(), which broadcasts a stop to every
-                # connected vehicle, so the rest of the swarm's current mission
-                # is left alone. The swarm computer's goal-task runner handles
-                # this subset concurrently instead of preempting anything.
                 requested_ids = [int(uav_id) for uav_id in parameters.get("ids", [])]
+                print(f"[PHASE C | Step 8] requested_ids (int) = {requested_ids}")
                 if not requested_ids:
+                    print(
+                        "[PHASE C | Step 8] no UAV selected -> WHOLE SWARM: "
+                        "stop_socket() to port 12002, then wait 1 s"
+                    )
                     stop_socket()
                     await sleep(1)
+                else:
+                    print(
+                        f"[PHASE C | Step 8] UAV subset {requested_ids} -> "
+                        "no stop sent, other UAVs keep their mission"
+                    )
                 dir = parameters.get("Direction", "")
                 direction = (
                     1 if parameters.get("Direction", "").lower().startswith("c") else -1
                 )
+                print(
+                    f"[PHASE C | Step 8] Direction {dir!r} -> direction = {direction} "
+                    f"({'clockwise' if direction == 1 else 'anti-clockwise'})"
+                )
+                print(f"[PHASE C | Step 8] radius = {parameters.get('radius')!r} -> calling goal_socket()")
                 result = goal_socket(
                     parameters.get("coords"),
                     direction,
@@ -1673,6 +1694,9 @@ class SkybrushServer(DaemonApp):
 
         response.body["message"] = result
         response.body["method"] = msg
+        if msg == "goal":
+            print(f"[PHASE C | done ] Xag-Server -> GCS reply : message={result!r} method={msg!r}")
+            print("=" * 70 + "\n")
 
         return response
 
@@ -1782,12 +1806,9 @@ class SkybrushServer(DaemonApp):
             print(alt,"altitude.......................................")
             update_Takeoff_Alt(alt)
 
-            # Terrain safety: the Takeoff command itself is the trigger. The
-            # commanded `alt` becomes the safety altitude right now, without
-            # waiting for the UAV to move or for telemetry to change.
-            from .terrain_safety import on_takeoff_commanded
-
-            on_takeoff_commanded(self, alt, uav_ids)
+            # Terrain safety is NOT changed by the Takeoff command: the GCS
+            # "Calculate" button (X-TERRAIN-CALC-REQ, ext/terrain.py) sets the
+            # safety altitude. Takeoff only flies.
             point = parameters.pop("coords")
             log.warning(str(point))
             speed = parameters.pop("speed")

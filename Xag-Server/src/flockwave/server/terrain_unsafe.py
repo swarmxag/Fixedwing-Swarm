@@ -3,9 +3,9 @@
 Compares the terrain elevations of the current Origin's Step 2 grid with the
 current Step 3 safety threshold and reports the cells with
 
-    elevation > threshold        (strictly greater)
+    elevation + terrainErrorBuffer > threshold        (strictly greater)
 
-as ``{lat, lon, elevation}`` points.
+as ``{lat, lon, elevation}`` points (the elevation reported includes the buffer).
 
 Everything here works on the grid that already exists in memory: it never reads
 SRTM, never rebuilds the grid, and never looks at the altitude logic -- the
@@ -78,11 +78,16 @@ class TerrainScanIndex:
         grid: Dict[str, Any],
         cell_lat: Callable[[Any], Any],
         cell_lon: Callable[[Any], Any],
+        error_buffer_m: float = 0.0,
     ) -> None:
         rows, cols = int(grid["rows"]), int(grid["cols"])
         elevations = np.array(grid["grid"], dtype=float)  # a missing cell (None) becomes NaN
         if elevations.shape != (rows, cols):
             raise ValueError(f"grid is {elevations.shape}, expected {(rows, cols)}")
+        # Every elevation compared or reported from here on includes this buffer
+        # (SRTM vertical error, trees, small obstacles); the grid itself is untouched.
+        self.error_buffer_m = float(error_buffer_m)
+        elevations = elevations + self.error_buffer_m
 
         self.rows, self.cols = rows, cols
         self.cell_lat, self.cell_lon = cell_lat, cell_lon
@@ -142,13 +147,15 @@ class TerrainScanIndex:
         threshold = float(threshold)
         hits, elevation = self.unsafe_cells(threshold)  # flat, row-major (north first)
         if hits.size == 0:
-            return safe_response(threshold, origin_fingerprint)
+            result = safe_response(threshold, origin_fingerprint)
+        else:
+            rows, cols = np.divmod(hits, self.cols)
+            lat = np.round(self.cell_lat(rows), COORD_DECIMALS).tolist()
+            lon = np.round(self.cell_lon(cols), COORD_DECIMALS).tolist()
+            elev = elevation.tolist()
 
-        rows, cols = np.divmod(hits, self.cols)
-        lat = np.round(self.cell_lat(rows), COORD_DECIMALS).tolist()
-        lon = np.round(self.cell_lon(cols), COORD_DECIMALS).tolist()
-        elev = elevation.tolist()
-
-        points = [{"lat": a, "lon": b, "elevation": c} for a, b, c in zip(lat, lon, elev)]
-        highest = points[int(np.argmax(elevation))]  # first of the highest, in scan order
-        return _response("unsafe", threshold, points, origin_fingerprint, dict(highest))
+            points = [{"lat": a, "lon": b, "elevation": c} for a, b, c in zip(lat, lon, elev)]
+            highest = points[int(np.argmax(elevation))]  # first of the highest, in scan order
+            result = _response("unsafe", threshold, points, origin_fingerprint, dict(highest))
+        result["terrainErrorBuffer"] = self.error_buffer_m  # already included in every elevation
+        return result

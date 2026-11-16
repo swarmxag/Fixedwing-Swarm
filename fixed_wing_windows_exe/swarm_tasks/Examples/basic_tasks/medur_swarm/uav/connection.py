@@ -85,64 +85,64 @@ def vehicle_connection():
     except:
         pass
         print("Vehicle 1 is lost")
-    try:
-        vehicle2 = connect(
-            "udpin:{}:14552".format(state.ip),
-            baud=115200,
-            heartbeat_timeout=state.heartbeat_ip_timeout[1],
-        )
-        print("Drone2")
-        state.num_bots += 1
-        state.vehicles.append(vehicle2)
-        state.pos_array.append(vehicle2._master.target_system)
-        msg = "Drone2 Connected"
-    except:
-        pass
-        print("Vehicle 2 is lost")
+    # try:
+    #     vehicle2 = connect(
+    #         "udpin:{}:14552".format(state.ip),
+    #         baud=115200,
+    #         heartbeat_timeout=state.heartbeat_ip_timeout[1],
+    #     )
+    #     print("Drone2")
+    #     state.num_bots += 1
+    #     state.vehicles.append(vehicle2)
+    #     state.pos_array.append(vehicle2._master.target_system)
+    #     msg = "Drone2 Connected"
+    # except:
+    #     pass
+    #     print("Vehicle 2 is lost")
 
-    try:
-        vehicle3 = connect(
-            "udpin:{}:14553".format(state.ip),
-            baud=115200,
-            heartbeat_timeout=state.heartbeat_ip_timeout[2],
-        )
-        print("Drone3")
-        state.num_bots += 1
-        state.vehicles.append(vehicle3)
-        state.pos_array.append(vehicle3._master.target_system)
-        msg = "Drone3 Connected"
-    except:
-        pass
-        print("Vehicle 3 is lost")
+    # try:
+    #     vehicle3 = connect(
+    #         "udpin:{}:14553".format(state.ip),
+    #         baud=115200,
+    #         heartbeat_timeout=state.heartbeat_ip_timeout[2],
+    #     )
+    #     print("Drone3")
+    #     state.num_bots += 1
+    #     state.vehicles.append(vehicle3)
+    #     state.pos_array.append(vehicle3._master.target_system)
+    #     msg = "Drone3 Connected"
+    # except:
+    #     pass
+    #     print("Vehicle 3 is lost")
 
-    try:
-        vehicle4 = connect(
-            "udpin:{}:14554".format(state.ip),
-            baud=115200,
-            heartbeat_timeout=state.heartbeat_ip_timeout[3],
-        )
-        print("Drone4")
-        state.num_bots += 1
-        state.vehicles.append(vehicle4)
-        state.pos_array.append(vehicle4._master.target_system)
-        msg = "Drone4 Connected"
-    except:
-        pass
-        print("Vehicle 4 is lost")
-    try:
-        vehicle5 = connect(
-            "udpin:{}:14555".format(state.ip),
-            baud=115200,
-            heartbeat_timeout=state.heartbeat_ip_timeout[4],
-        )
-        print("Drone5")
-        state.num_bots += 1
-        state.vehicles.append(vehicle5)
-        state.pos_array.append(vehicle5._master.target_system)
-        msg = "Drone5 Connected"
-    except:
-        pass
-        print("Vehicle 5 is lost")
+    # try:
+    #     vehicle4 = connect(
+    #         "udpin:{}:14554".format(state.ip),
+    #         baud=115200,
+    #         heartbeat_timeout=state.heartbeat_ip_timeout[3],
+    #     )
+    #     print("Drone4")
+    #     state.num_bots += 1
+    #     state.vehicles.append(vehicle4)
+    #     state.pos_array.append(vehicle4._master.target_system)
+    #     msg = "Drone4 Connected"
+    # except:
+    #     pass
+    #     print("Vehicle 4 is lost")
+    # try:
+    #     vehicle5 = connect(
+    #         "udpin:{}:14555".format(state.ip),
+    #         baud=115200,
+    #         heartbeat_timeout=state.heartbeat_ip_timeout[4],
+    #     )
+    #     print("Drone5")
+    #     state.num_bots += 1
+    #     state.vehicles.append(vehicle5)
+    #     state.pos_array.append(vehicle5._master.target_system)
+    #     msg = "Drone5 Connected"
+    # except:
+    #     pass
+    #     print("Vehicle 5 is lost")
 
     # try:
     #     vehicle6 = connect(
@@ -219,7 +219,7 @@ def vehicle_connection():
     #     pass
     #     print("Vehicle 10 is lost")
 
-    # print(len(state.vehicles))
+    print(len(state.vehicles))
 
 
 def fetch_location():

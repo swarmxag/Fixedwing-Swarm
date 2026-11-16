@@ -20,7 +20,7 @@
   overflow: hidden;
   background-color: #fff;
   width: 250px;
-  height: 250px;
+  height: 265px;
   display: flex;
   flex-direction: column;
 }
@@ -47,6 +47,21 @@
   flex-grow: 1;
   display: flex;
   align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.img-details {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+  padding: 6px 10px;
+}
+
+.download-file {
+  max-width: 260px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

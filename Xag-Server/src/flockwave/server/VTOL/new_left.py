@@ -10,23 +10,37 @@ from .Vtol_left_reverse import VTOL_left_reverse
 
 
 def destination_location(homeLattitude, homeLongitude, distance, bearing):
-    R = 6371e3  # Radius of earth in metres
-    rlat1 = homeLattitude * (math.pi / 180)
-    rlon1 = homeLongitude * (math.pi / 180)
+    R = 6371e3  # Earth's radius in metres
+
+    # Convert inputs to numeric values
+    homeLattitude = float(homeLattitude)
+    homeLongitude = float(homeLongitude)
+    distance = float(distance)
+    bearing = float(bearing)
+
+    # Convert degrees to radians
+    rlat1 = math.radians(homeLattitude)
+    rlon1 = math.radians(homeLongitude)
+    bearing = math.radians(bearing)
+
     d = distance
-    bearing = bearing * (math.pi / 180)  # Converting bearing to radians
+
     rlat2 = math.asin(
-        (math.sin(rlat1) * math.cos(d / R))
-        + (math.cos(rlat1) * math.sin(d / R) * math.cos(bearing))
+        math.sin(rlat1) * math.cos(d / R)
+        + math.cos(rlat1) * math.sin(d / R) * math.cos(bearing)
     )
+
     rlon2 = rlon1 + math.atan2(
-        (math.sin(bearing) * math.sin(d / R) * math.cos(rlat1)),
-        (math.cos(d / R) - (math.sin(rlat1) * math.sin(rlat2))),
+        math.sin(bearing) * math.sin(d / R) * math.cos(rlat1),
+        math.cos(d / R) - math.sin(rlat1) * math.sin(rlat2),
     )
-    rlat2 = rlat2 * (180 / math.pi)  # Converting to degrees
-    rlon2 = rlon2 * (180 / math.pi)  # converting to degrees
-    location = [rlat2, rlon2]
-    return location
+
+    # Convert radians to degrees
+    rlat2 = math.degrees(rlat2)
+    rlon2 = math.degrees(rlon2)
+
+    return [rlat2, rlon2]
+
 
 
 def gps_bearing(

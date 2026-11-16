@@ -1,0 +1,6 @@
+#!C:\Users\Joel\Desktop\Fixedwing-Swarm\Xag-Server\.venv311\Scripts\python.exe
+import sys
+from flockwave.gateway.launcher import start
+
+if __name__ == '__main__':
+    sys.exit(start())

@@ -10,8 +10,7 @@
 
 import { Fill, Stroke, Style } from 'ol/style';
 import PropTypes from 'prop-types';
-import { getUid } from 'ol/util';  // TEMP-TERRAIN-MAP
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { connect } from 'react-redux';
 
 import Switch from '@material-ui/core/Switch';
@@ -41,9 +40,9 @@ import { mapViewCoordinateFromLonLat } from '~/utils/geography';
 const FILL_COLOR = 'rgba(255, 0, 0, 0.35)';
 const STROKE_COLOR = 'rgba(200, 0, 0, 0.9)';
 
-// area.severity === 'yellow': the live UAV has reached/passed this area's
-// terrain but not yet cleared the safety margin (computed server-side by
-// Xag-Server's terrain_areas.attach_area_severity; never recomputed here).
+// area.severity === 'yellow': every cell of the area is below the drone but
+// inside the safety margin (classified per cell server-side by Xag-Server's
+// terrain_areas.classify_cell_severity; never recomputed here).
 const YELLOW_FILL_COLOR = 'rgba(255, 200, 0, 0.35)';
 const YELLOW_STROKE_COLOR = 'rgba(200, 150, 0, 0.9)';
 
@@ -58,132 +57,63 @@ const unsafeAreaYellowStyle = new Style({
 });
 
 // Above the base map, below everything else (graticule, features, UAVs, ...).
-const Z_INDEX = 0.5;
+// Red is drawn on top of yellow.
+const YELLOW_Z_INDEX = 0.5;
+const RED_Z_INDEX = 0.6;
 
-// ===== TEMP-TERRAIN-MAP (temporary diagnostics; delete this block, the `ref`/`useRef`/`useEffect` marked
-// TEMP-TERRAIN-MAP below and the `getUid` import) =====
-// Logs what the OpenLayers VectorSource REALLY holds: CREATE / UPDATE / REMOVE events of its features and,
-// after every render, one line per area plus a check that the map holds exactly the areas of the message.
-// Everything is also kept in window.__terrainMapTrace (last 400 lines):
-//   copy(window.__terrainMapTrace.join(String.fromCharCode(10)))
-const flatHash = (flat) => {
-  let h = 0;
-  for (const v of flat) h = (Math.imul(h, 31) + Math.round(v * 100)) | 0;
-  return (h >>> 0).toString(16);
+// === The red and yellow areas ===
+
+const AreasLayer = ({ areas, style, zIndex }) => (
+  <layer.Vector zIndex={zIndex}>
+    <source.Vector>
+      {areas.map(({ id, rings: [exterior, ...holes] }) => (
+        <Feature key={`unsafeTerrain.${id}`} style={style}>
+          <geom.Polygon coordinates={exterior} holes={holes} />
+        </Feature>
+      ))}
+    </source.Vector>
+  </layer.Vector>
+);
+
+AreasLayer.propTypes = {
+  areas: PropTypes.array,
+  style: PropTypes.object,
+  zIndex: PropTypes.number,
 };
-const ringsFlat = (rings) => rings.flat(2);
-const geomLabel = (flat) => `${flat.length / 2}v#${flatHash(flat)}`;
-const colorName = (style) => {
-  const c = style?.getFill?.()?.getColor?.();
-  return c === FILL_COLOR ? 'red' : c === YELLOW_FILL_COLOR ? 'yellow' : String(c);
-};
-const featureLabel = (f) => {
-  const g = f.getGeometry();
-  return `feature=${getUid(f)} color=${colorName(f.getStyle())} geom=${g ? geomLabel(g.getFlatCoordinates()) : 'none'}`;
-};
-const traceLog = (line) => {
-  const w = window;
-  w.__terrainMapTrace = [...(w.__terrainMapTrace ?? []).slice(-399), line];
-  console.log(line);
-};
-function attachSourceTrace(source) {
-  if (!source || source.__terrainTraced) {
-    return;
-  }
-
-  source.__terrainTraced = true;
-  source.on('addfeature', (e) => traceLog(`[TERRAIN-MAP] action=CREATE ${featureLabel(e.feature)}`));
-  source.on('removefeature', (e) => traceLog(`[TERRAIN-MAP] action=REMOVE ${featureLabel(e.feature)}`));
-  source.on('changefeature', (e) => traceLog(`[TERRAIN-MAP] action=UPDATE ${featureLabel(e.feature)}`));
-}
-
-function traceRender(unsafeTerrain, areas, source) {
-  const features = source ? source.getFeatures() : [];
-  const held = features.map((f) => ({
-    f,
-    color: colorName(f.getStyle()),
-    geom: geomLabel(f.getGeometry().getFlatCoordinates()),
-  }));
-  const problems = [];
-  const wanted = (unsafeTerrain?.areas ?? []).map((area, i) => ({
-    id: area.id,
-    severity: area.severity ?? 'red(undefined)',
-    color: area.severity === 'yellow' ? 'yellow' : 'red',
-    maxElevation: area.maxElevation,
-    geom: geomLabel(ringsFlat(areas[i].rings)),
-  }));
-  const pool = [...held];
-  for (const a of wanted) {
-    const at = pool.findIndex((h) => h.geom === a.geom && h.color === a.color);
-    const anyGeom = held.find((h) => h.geom === a.geom);
-    traceLog(
-      `[TERRAIN-MAP] id=${a.id} severity=${a.severity} maxElevation=${a.maxElevation} geom=${a.geom} -> ` +
-        (anyGeom ? `map has ${anyGeom.color} ${featureLabel(anyGeom.f)}` : 'NO map feature with this geometry')
-    );
-    if (at >= 0) {
-      pool.splice(at, 1);
-    } else {
-      problems.push(`area id=${a.id} (${a.color}) not shown as such`);
-    }
-  }
-
-  for (const h of pool) {
-    problems.push(`EXTRA feature on map: ${featureLabel(h.f)}`);
-  }
-
-  traceLog(
-    `[TERRAIN-MAP] SNAPSHOT areas=${wanted.length} mapFeatures=${held.length} ` +
-      `red=${held.filter((h) => h.color === 'red').length} yellow=${held.filter((h) => h.color === 'yellow').length} ` +
-      (problems.length === 0 ? 'OK' : `PROBLEM: ${problems.join('; ')}`)
-  );
-}
-// ===== end TEMP-TERRAIN-MAP =====
-
-// === The red areas ===
 
 const TerrainUnsafeAreasLayerPresentation = ({ unsafeTerrain, visible }) => {
-  // Projecting thousands of vertices is worth doing only when the areas change
-  const areas = useMemo(
-    () =>
-      (unsafeTerrain?.areas ?? []).map((area) => ({
+  // Projecting thousands of vertices is worth doing only when the areas change.
+  // The SERVER already split red and yellow cells into separate areas; an
+  // area without a severity (an older server) is drawn red.
+  const { red, yellow } = useMemo(() => {
+    const result = { red: [], yellow: [] };
+    for (const area of unsafeTerrain?.areas ?? []) {
+      result[area.severity === 'yellow' ? 'yellow' : 'red'].push({
         id: area.id,
         rings: areaToRings(area, mapViewCoordinateFromLonLat),
-        // The SERVER already decided this (Xag-Server's
-        // terrain_areas.attach_area_severity, from the live UAV altitude);
-        // the frontend only ever reads it back. `undefined` (an older
-        // server) keeps the plain red, same as before this field existed.
-        severity: area.severity,
-      })),
-    [unsafeTerrain]
-  );
+      });
+    }
 
-  const traceSourceRef = useRef(null); // TEMP-TERRAIN-MAP
-  useEffect(() => {
-    // TEMP-TERRAIN-MAP: runs after every render, when the OpenLayers features are up to date
-    const source = traceSourceRef.current?.source;
-    attachSourceTrace(source);
-    traceRender(unsafeTerrain, areas, source);
-  });
+    return result;
+  }, [unsafeTerrain]);
 
-  if (!visible || unsafeTerrain?.status !== 'unsafe' || areas.length === 0) {
+  if (!visible || unsafeTerrain?.status !== 'unsafe') {
     return null;
   }
 
   return (
-    <layer.Vector zIndex={Z_INDEX}>
-      <source.Vector ref={traceSourceRef}>{/* TEMP-TERRAIN-MAP */}
-        {areas.map(({ id, rings: [exterior, ...holes], severity }) => (
-          <Feature
-            key={`unsafeTerrain.${id}`}
-            style={
-              severity === 'yellow' ? unsafeAreaYellowStyle : unsafeAreaStyle
-            }
-          >
-            <geom.Polygon coordinates={exterior} holes={holes} />
-          </Feature>
-        ))}
-      </source.Vector>
-    </layer.Vector>
+    <>
+      {yellow.length > 0 && (
+        <AreasLayer
+          areas={yellow}
+          style={unsafeAreaYellowStyle}
+          zIndex={YELLOW_Z_INDEX}
+        />
+      )}
+      {red.length > 0 && (
+        <AreasLayer areas={red} style={unsafeAreaStyle} zIndex={RED_Z_INDEX} />
+      )}
+    </>
   );
 };
 
@@ -229,7 +159,9 @@ const TerrainSafetyWidgetPresentation = ({
   visible,
   onToggle,
 }) => {
-  if (!unsafeTerrain) {
+  // The details box is shown only while the Terrain toggle in the swarm
+  // panel is on.
+  if (!unsafeTerrain || !visible) {
     return null;
   }
 
@@ -286,6 +218,12 @@ const TerrainSafetyWidgetPresentation = ({
               label='Safety margin'
               value={breakdown.safetyMargin}
             />
+            {breakdown.terrainErrorBuffer && (
+              <BreakdownRow
+                label='Terrain error buffer'
+                value={breakdown.terrainErrorBuffer}
+              />
+            )}
             {/* <BreakdownRow
               label='Highest terrain peak'
               value={breakdown.highestPeak}

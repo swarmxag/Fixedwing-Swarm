@@ -55,7 +55,7 @@ import { showError, showNotification } from '~/features/snackbar/actions';
 import { MessageSemantics } from '~/features/snackbar/types';
 import { clearWeatherData } from '~/features/weather/slice';
 import i18n from '~/i18n';
-import messageHub from '~/message-hub';
+import messageHub, { imageryClient } from '~/message-hub';
 import {
   handleBeaconInformationMessage,
   handleBeaconPropertiesMessage,
@@ -483,6 +483,10 @@ class ServerConnectionManagerPresentation extends React.Component {
  * to this event if they want to update themselves when the server connects
  */
 async function executeTasksAfterConnection(dispatch, getState) {
+  // Not awaited and handles its own errors: a server without the Jetson image
+  // extension must not hold up or abort the rest of the connection tasks.
+  imageryClient.synchronize();
+
   let response;
 
   try {

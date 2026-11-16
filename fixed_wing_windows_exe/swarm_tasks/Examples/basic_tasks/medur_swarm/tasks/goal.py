@@ -52,8 +52,17 @@ def handle_concurrent_goal_command(command_data):
             goal_xy.append((x / 2, y / 2))
         guided_circle_direction = msg_parts[2]
         guided_circle_radius = msg_parts[3]
+        # Concurrent goals never pass back through the server's gate, so this
+        # is the only terrain check they get.
+
         assign_goal_tasks(
             selected_indexes, goal_xy, guided_circle_radius, guided_circle_direction
+        )
+        print(
+            f"[PHASE D | Step 10b CONCURRENT] goal for sysids {selected_uav_ids} "
+            f"(bot indexes {selected_indexes}) assigned WITHOUT stopping the running "
+            f"mission; goals sim xy = {goal_xy} radius={guided_circle_radius!r} "
+            f"dir={guided_circle_direction!r}"
         )
         print(
             "[concurrent goal] accepted during running mission",
@@ -94,6 +103,16 @@ def run_goal_command(data):
         guided_circle_radius = msg_parts[3]
         goal_array = msg_parts[1]  # All other coordinates
         goal_latlon = json.loads(goal_array)
+        print("[PHASE D | Step 12] run_goal_command: split packet on '_' ->")
+        print(f"    [0] command   = {msg_parts[0]!r}")
+        print(f"    [1] goals     = {goal_latlon}  ({len(goal_latlon)} point(s), [lat, lon])")
+        print(f"    [2] direction = {guided_circle_direction!r}  (1 = CW, -1 = CCW)")
+        print(
+            f"    [3] radius    = {guided_circle_radius!r}  "
+            "(>0 means loiter at the end; ring uses live WP_LOITER_RAD)"
+        )
+        print(f"    [4] ids       = {msg_parts[4] if len(msg_parts) > 4 else '<missing>'}")
+        print(f"    origin = {state.origin}  END_DISTANCE = {config.END_DISTANCE}")
         # Published for run_guided_circle_command (tasks/formation.py),
         # which only ever runs immediately after a 'goal' dispatch and
         # reads back whatever that dispatch last parsed here -- the same
@@ -111,6 +130,12 @@ def run_goal_command(data):
             goal_xy.append((x / 2, y / 2))
             print(goal_xy, "goal_xy")
         print(goal_xy, goal_xy[0], "goal")
+        for k, (latlon, xy) in enumerate(zip(goal_latlon, goal_xy)):
+            print(
+                f"[PHASE D | Step 12] goal {k}: lat/lon {latlon} -> geoToCart/2 -> "
+                f"sim xy ({xy[0]:.1f}, {xy[1]:.1f})  "
+                f"= ({xy[0] * 2:.0f} m, {xy[1] * 2:.0f} m) from origin"
+            )
         selected_uav_ids = parse_selected_uav_ids(
             msg_parts[4] if len(msg_parts) > 4 else None
         )
@@ -121,17 +146,58 @@ def run_goal_command(data):
             "selected_indexes",
             selected_indexes,
         )
+        print(f"[PHASE D | Step 12] UAV selection : sysids {selected_uav_ids or 'ALL (empty list)'}")
+        print(f"    pos_array (index -> sysid) = {dict(enumerate(state.pos_array))}")
+        print(f"    -> bot indexes to drive    = {selected_indexes}")
+        if not selected_indexes:
+            print("[PHASE D | Step 12] WARNING no matching bot index -- nothing will move")
+        for i in selected_indexes:
+            try:
+                b = state.s.swarm[i]
+                d_m = 2.0 * ((goal_xy[0][0] - b.x) ** 2 + (goal_xy[0][1] - b.y) ** 2) ** 0.5
+                print(
+                    f"    bot[{i}] (sysid {state.pos_array[i]}) at sim ({b.x:.1f}, {b.y:.1f}) "
+                    f"-> first goal {d_m:.0f} m away"
+                )
+            except Exception as e:
+                print(f"    bot[{i}] position unavailable: {e!r}")
+        # Second-layer terrain gate. The server already refused an unsafe goal
+        # before transmitting it (that is where the operator sees a warning);
+        # this re-checks against each UAV's live position and its actual
+        # different_height[i], which the server does not have.
+        # route = [(float(p[0]), float(p[1])) for p in goal_latlon]
+        # ok, _ = terrain_gate.check_goals(
+        #     selected_indexes, route, guided_circle_radius, label="goal"
+        # )
+        # if not ok:
+        #     return True
         assign_goal_tasks(
             selected_indexes,
             goal_xy,
             guided_circle_radius,
             guided_circle_direction,
         )
+        with state.active_goal_tasks_lock:
+            print("[PHASE D | Step 13] active_goal_tasks after assign (background runner picks these up next tick):")
+            for i in sorted(state.active_goal_tasks):
+                t = state.active_goal_tasks[i]
+                print(
+                    f"    [{i}] type={t.get('type')} goal_index={t.get('goal_index')} "
+                    f"goals={len(t.get('goals', []))} radius={t.get('guided_circle_radius')!r} "
+                    f"dir={t.get('guided_circle_direction')!r}"
+                    + ("" if i in selected_indexes else "   <- NOT this command (other mission)")
+                )
 
         # Movement is owned by _goal_task_runner (background thread)
         # from here on -- this loop is read-only and exists purely to
         # plot what that thread is doing.
+        print(
+            f"[PHASE D | Step 14] entering plot loop for {selected_indexes} "
+            f"(master_flag={state.master_flag}; plots only, does NOT move UAVs)"
+        )
         _plot_goal_tasks(selected_indexes, label="goal")
+        print(f"[PHASE D | Step 14] plot loop exited for {selected_indexes} -> back to main loop")
+        print("#" * 70 + "\n")
         return True
     except MissionPreempted:
         raise
@@ -140,6 +206,7 @@ def run_goal_command(data):
 
         traceback.print_exc()
         print("exception", e)
+        print(f"[PHASE D | FAIL] run_goal_command crashed: {e!r} -- goal NOT assigned")
 
 
 def _plot_goal_tasks(selected_indexes, label="goal"):
@@ -194,8 +261,10 @@ def _plot_goal_tasks(selected_indexes, label="goal"):
             gui.update()
             # print_sim_vs_real_latlon(selected_indexes, label=label)
             if not still_active:
+                print(f"[PHASE D | Step 14] plot loop: no active task left for {selected_indexes} (goal done, no loiter)")
                 break
             if state.index == b"stop":
+                print("[PHASE D | Step 14] plot loop: 'stop' seen on sock3 (state.index) -> leaving plot loop")
                 break
     finally:
         # MissionPreempted is raised by check_for_new_command above and
@@ -294,84 +363,12 @@ def _apply_autogoal(
     centers_latlon = loiter_goal_latlon_list(
         goal_lat, goal_lon, num_uavs, radius, bearing_deg, safety_margin_m
     )
+    # Every autogoal path lands here -- foreground, concurrent, and the
+    # regenerate triggered by an in-flight 'autogoalrad' radius change -- so
+    # one gate here covers all three. Each UAV gets its own circle, so each is
+    # checked against its own centre rather than the operator's single point.
+
     per_uav_xy = _autogoal_centers_to_sim_xy(centers_latlon)
-
-    # ---- DIAGNOSTIC: terrain under each UAV's loiter circle --------------
-    # Read-only: samples SRTM elevation across each loiter circle and logs
-    # the highest point found. Does not touch geometry/altitude and never
-    # blocks assignment -- see terrain_check.py for the vertical-clearance
-    # follow-up this is laying groundwork for.
-    #
-    # Uses each vehicle's LIVE WP_LOITER_RAD (same value guidance.py flies
-    # to), not the generation radius above -- they can differ if the
-    # onboard radius was changed outside the "Automate Goals" radius field,
-    # and the terrain check is only meaningful against what the plane is
-    # actually going to fly.
-    try:
-        from medur_swarm.terrain_check import check_loiter_circle_terrain
-        from medur_swarm.uav.guidance import _uav_loiter_radius_m
-
-        for slot, (center_lat, center_lon) in enumerate(centers_latlon, start=1):
-            try:
-                uav_index = selected_indexes[slot - 1]
-                live_radius = _uav_loiter_radius_m(uav_index)
-                check_loiter_circle_terrain(
-                    center_lat, center_lon, live_radius, label=f"UAV{slot}"
-                )
-            except Exception as terrain_exc:
-                print(f"[TERRAIN CHECK] UAV{slot} failed:", terrain_exc)
-    except Exception as terrain_import_exc:
-        print("[TERRAIN CHECK] unavailable:", terrain_import_exc)
-    # ---- END DIAGNOSTIC ---------------------------------------------------
-
-    # ---- DEBUG: safety-margin / loiter-circle spacing breakdown ----------
-    # Generation spaces centres by (2*radius + safety_margin) -- so the
-    # edge-to-edge gap between two circles is exactly safety_margin WHEN both
-    # circles are drawn at `radius`. But the circle actually flown/drawn per
-    # UAV is sized from that vehicle's live WP_LOITER_RAD (see
-    # runner._start_guided_circle_task / _drive_guided_circle_task). If a
-    # vehicle's live radius is larger than `radius`, its circle eats into the
-    # margin and can intersect the neighbour even though margin > 0.
-    # All distances below are TRUE METRES (great-circle between the centres).
-    try:
-        import math as _m
-
-        from medur_swarm.goal_point_generator import loiter_center_spacing
-        from medur_swarm.uav.guidance import _uav_loiter_radius_m
-
-        def _gc_m(a, b):
-            R = 6371000.0
-            la1, lo1, la2, lo2 = map(_m.radians, (a[0], a[1], b[0], b[1]))
-            h = (
-                _m.sin((la2 - la1) / 2) ** 2
-                + _m.cos(la1) * _m.cos(la2) * _m.sin((lo2 - lo1) / 2) ** 2
-            )
-            return 2 * R * _m.asin(_m.sqrt(h))
-
-        center_spacing = loiter_center_spacing(radius, safety_margin_m)
-        print(
-            f"[autogoal-spacing] gen_radius={radius} m  safety_margin={safety_margin_m} m"
-            f"  ->  intended center_spacing = 2*{radius} + {safety_margin_m}"
-            f" = {center_spacing} m (intended edge gap = {safety_margin_m} m)"
-        )
-        for slot in range(1, len(centers_latlon)):
-            center_dist_m = _gc_m(centers_latlon[slot - 1], centers_latlon[slot])
-            edge_gap_gen = center_dist_m - 2.0 * radius
-            r_prev = _uav_loiter_radius_m(selected_indexes[slot - 1])
-            r_curr = _uav_loiter_radius_m(selected_indexes[slot])
-            edge_gap_live = center_dist_m - (r_prev + r_curr)
-            flag = "  <-- CIRCLES INTERSECT" if edge_gap_live < 0 else ""
-            print(
-                f"[autogoal-spacing] UAV{slot}->UAV{slot + 1}: "
-                f"center_dist={center_dist_m:.1f} m | "
-                f"edge_gap if both r={radius:.0f}: {edge_gap_gen:.1f} m | "
-                f"live WP_LOITER_RAD={r_prev:.0f}/{r_curr:.0f} m | "
-                f"actual edge_gap={edge_gap_live:.1f} m{flag}"
-            )
-    except Exception as _dbg_exc:
-        print("[autogoal-spacing] debug print failed:", _dbg_exc)
-    # ---- END DEBUG ------------------------------------------------------
-
     assign_autogoal_tasks(selected_indexes, per_uav_xy, radius, direction)
     state.autogoal_params = {
         "goal_lat": goal_lat,

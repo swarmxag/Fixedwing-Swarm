@@ -758,6 +758,12 @@ class MapViewPresentation extends React.Component {
    */
   _onFeatureSelected = (mode, feature) => {
     const id = feature ? feature.getId() : undefined;
+    if (feature && id == null) {
+      // Clicked a decoration without an id (e.g. an "Automate Goals" preview
+      // circle); it is not selectable, so leave the selection alone.
+      return;
+    }
+
     if (id === undefined && mode !== 'set' && mode !== 'clear') {
       return;
     }

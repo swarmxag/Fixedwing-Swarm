@@ -51,6 +51,7 @@ EXTENSIONS = {
     "http": {},
     "http_server": {},
     "insomnia": {"keep_display_on": False},
+    "jetson_images": {"jetsons": {}},  # maps GCS UAV IDs to Jetson base URLs
     "kp_index": {"source": "potsdam"},
     "license": {},
     "location": {},

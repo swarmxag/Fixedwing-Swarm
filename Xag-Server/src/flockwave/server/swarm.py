@@ -30,8 +30,13 @@ def fetch_file_content(file_path):
 
 master_udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
-adderss = {1: ("127.0.0.1", 12002), 2: ("127.0.0.1", 12008)}
+# Machine running the swarm script (medur_swarm). 127.0.0.1 when it runs on
+# this PC; set SWARM_HOST to the Jetson's IP when it runs there instead.
+SWARM_HOST = os.environ.get("SWARM_HOST", "127.0.0.1")
+print("[swarm] sending swarm commands to", SWARM_HOST)
 
+adderss = {1: (SWARM_HOST, 12002), 2: (SWARM_HOST, 12008)}
+print(SWARM_HOST,"hdhhhdhd")
 master_num = 0
 origin = None  # set by process_fence() once a fence has been drawn; consumed
 # directly by splitmission()/specificsplit() below, same
@@ -160,7 +165,7 @@ def _origin_file_path():
     return os.path.join(swarm_folder, "rectangles.yaml")
 
 
-server_address_220 = ("127.0.0.1", 12008)
+server_address_220 = (SWARM_HOST, 12008)
 
 
 def push_origin_and_geofence(origin1):
@@ -959,6 +964,7 @@ def stop_socket():
     global master_udp
     data = "stop"
     master_udp.sendto(data.encode(), adderss.get(1))
+    print(f"[PHASE C | Step 8] stop_socket() SENT 'stop' -> {adderss.get(1)} (sock3, NOT the sock2 command port)")
 
     # socket1.sendto(str(data).encode(), server_address11)
     # time.sleep(0.5)
@@ -1062,9 +1068,12 @@ def specific_bot_goal_socket(drone_num, goal_num):
 
 def goal_socket(goal_num, direction, radius, ids=None):
     print("***Group goal*****!!!!!")
+    print(f"[PHASE C | Step 9] goal_socket() in : coords={goal_num} ([lon, lat]) "
+          f"direction={direction} radius={radius!r} ids={ids}")
     ids = ids or []
     for num in goal_num:
         num.reverse()
+    print(f"[PHASE C | Step 9] coords reversed -> [lat, lon] = {goal_num}")
     data = str(
         "goal"
         + "_"
@@ -1077,7 +1086,14 @@ def goal_socket(goal_num, direction, radius, ids=None):
         + json.dumps(ids)
     )
     print("d", data)
-    master_udp.sendto(data.encode(), adderss.get(2))
+    target = adderss.get(2)
+    print(f"[PHASE C | Step 9] UDP packet ({len(data.encode())} bytes) = {data}")
+    try:
+        sent = master_udp.sendto(data.encode(), target)
+        print(f"[PHASE C | Step 9] SENT {sent} bytes -> {target[0]}:{target[1]} (swarm computer sock2)")
+    except Exception as e:
+        print(f"[PHASE C | Step 9] FAIL UDP send to {target} failed: {e!r}")
+        raise
     # udp_socket.sendto(str(d).encode(), server_address1)
     # time.sleep(0.5)
     # udp_socket2.sendto(str(d).encode(), server_address2)

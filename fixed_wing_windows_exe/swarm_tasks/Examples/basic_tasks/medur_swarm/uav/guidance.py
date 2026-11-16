@@ -24,6 +24,41 @@ from medur_swarm.uav.telemetry import (
 )
 
 
+# --- Phase E debug trace ----------------------------------------------------
+# The runner calls E1 (phase_e_begin_tick) once per bot per tick; it decides
+# whether THIS tick's E2..E5 lines print, so every printed block is one
+# coherent tick. phase_e_end_tick clears the flag so a foreground loop
+# (search/navigate) calling the same helpers never prints with a stale flag.
+_phase_e_last_print = {}
+_phase_e_on = {}
+
+
+def phase_e_begin_tick(i):
+    now = time.monotonic()
+    on = config.PHASE_E_DEBUG and (
+        now - _phase_e_last_print.get(i, 0.0)
+    ) >= config.PHASE_E_DEBUG_INTERVAL_S
+    if on:
+        _phase_e_last_print[i] = now
+    _phase_e_on[i] = on
+    return on
+
+
+def phase_e_end_tick(i):
+    _phase_e_on[i] = False
+
+
+def phase_e_debug(i):
+    return _phase_e_on.get(i, False)
+
+
+def _fmt(value, spec=".1f"):
+    try:
+        return format(value, spec)
+    except (TypeError, ValueError):
+        return str(value)
+
+
 def lookahead_point(x, y, theta, distance=10):
     lx = x + distance * math.cos(theta)
     ly = y + distance * math.sin(theta)
@@ -131,17 +166,57 @@ def pursuit_target_with_avoidance(i, b, distance=720):
         lat_v = state.vehicles[i].location.global_relative_frame.lat
         lon_v = state.vehicles[i].location.global_relative_frame.lon
         if lat_v is None or lon_v is None:
+            if phase_e_debug(i):
+                print(
+                    "[PHASE E | E4] NO carrot: UAV GPS lat/lon is None "
+                    "-> E5 will hold the last carrot"
+                )
             return None
         rx, ry = locatePosition.geoToCart(
             state.origin, config.END_DISTANCE, [lat_v, lon_v]
         )
     except Exception as e:
         print("[pursuit-target] telemetry unavailable for vehicle", i, e)
+        print("[PHASE E | E4] NO carrot: telemetry error -> E5 will hold the last carrot")
         return None
     tx, ty = compute_lookahead_target(
         b.x, b.y, b.theta, rx / 2, ry / 2, distance=distance
     )
     avoid_x, avoid_y = real_uav_avoidance_vector(i)
+    if phase_e_debug(i):
+        # Same formula as compute_lookahead_target, recomputed only to show
+        # which case (A normal / B UAV ahead) produced the carrot.
+        ux, uy = rx / 2, ry / 2
+        along = (ux - b.x) * math.cos(b.theta) + (uy - b.y) * math.sin(b.theta)
+        min_lead = distance * 0.5
+        target_along = max(distance, along + min_lead)
+        case = (
+            "A normal (fixed distance ahead of ghost)"
+            if distance >= along + min_lead
+            else "B UAV far ahead (UAV lead + min_lead)"
+        )
+        fx, fy = tx + avoid_x, ty + avoid_y
+        uav_to_carrot_m = 2.0 * math.hypot(fx - ux, fy - uy)
+        print(
+            f"[PHASE E | E4] carrot: UAV GPS ({lat_v:.6f}, {lon_v:.6f}) -> sim "
+            f"({ux:.1f}, {uy:.1f}); UAV is {along * 2:+.0f} m along ghost heading "
+            f"({'AHEAD of' if along > 0 else 'BEHIND'} ghost)"
+        )
+        print(
+            f"    target_along = max({distance * 2:.0f} m, {along * 2:+.0f} m + "
+            f"{min_lead * 2:.0f} m) = {target_along * 2:.0f} m ahead of ghost -> case {case}"
+        )
+        avoid_text = (
+            "none (no other UAV within "
+            f"{config.UAV_COLLISION_AVOID_RADIUS_M:.0f} m)"
+            if avoid_x == 0 and avoid_y == 0
+            else f"ACTIVE ({avoid_x:+.1f}, {avoid_y:+.1f}) sim = "
+            f"{2.0 * math.hypot(avoid_x, avoid_y):.0f} m push"
+        )
+        print(f"    raw carrot ({tx:.1f}, {ty:.1f})  avoidance {avoid_text}")
+        print(
+            f"    final carrot ({fx:.1f}, {fy:.1f})  | UAV -> carrot {uav_to_carrot_m:.0f} m"
+        )
     return (tx + avoid_x, ty + avoid_y)
 
 
@@ -307,6 +382,7 @@ def advance_bot_with_uav_pacing(i, b, goal, label=""):
     # locked together regardless of how fast this loop happens to tick.
     # Falls back to the fixed full-pace step with no telemetry to derive it.
     step_size = _groundspeed_step_size(i, b, cmd)
+    paced_by_groundspeed = step_size is not None
     if step_size is None:
         step_size = config.UAV_MAX_VIRTUAL_STEP
 
@@ -333,8 +409,40 @@ def advance_bot_with_uav_pacing(i, b, goal, label=""):
     # step_size scales how far THIS tick's exec advances the bot along the
     # combined field built above -- the single point where pacing (now the
     # aircraft's own ground speed) turns into the bot's motion.
+    before_theta = b.theta
     cmd.exec(b, step_size=step_size)
     moved_m = 2.0 * math.hypot(b.x - before_x, b.y - before_y)
+    if phase_e_debug(i):
+        try:
+            groundspeed = state.vehicles[i].groundspeed
+        except Exception:
+            groundspeed = None
+        ghost_to_goal_m = 2.0 * math.hypot(goal[0] - b.x, goal[1] - b.y)
+        if signed_lead is None:
+            lead_text = "n/a (no GPS)"
+        else:
+            lead_text = f"{signed_lead:+.0f} m ({'UAV AHEAD' if signed_lead > 0 else 'UAV BEHIND'})"
+        print(
+            f"[PHASE E | E3] ghost step ({label}): ({before_x:.1f}, {before_y:.1f}) -> "
+            f"({b.x:.1f}, {b.y:.1f})  moved {moved_m:.2f} m  heading "
+            f"{math.degrees(before_theta):.0f} deg -> {math.degrees(b.theta):.0f} deg (sim frame)"
+        )
+        print(
+            f"    step_size {step_size:.3f} = "
+            + (
+                f"groundspeed pacing (UAV groundspeed {_fmt(groundspeed)} m/s)"
+                if paced_by_groundspeed
+                else f"FALLBACK UAV_MAX_VIRTUAL_STEP (no groundspeed/first tick; "
+                f"groundspeed={_fmt(groundspeed)})"
+            )
+            + f"  cmd_speed {cmd.speed:.3f}"
+        )
+        print(
+            f"    ghost -> goal {ghost_to_goal_m:.0f} m   ghost <-> UAV {_fmt(dis, '.0f')} m   "
+            f"lead {lead_text}"
+        )
+        if moved_m < 1e-6:
+            print("    WARNING ghost did NOT move this tick (zero field or blocked step)")
     if config.BOT_SYNC_DEBUG:
         goal_distance_m = 2.0 * math.hypot(goal[0] - b.x, goal[1] - b.y)
         # `dis` is undirected -- it cannot tell a lagging aircraft from one
@@ -553,6 +661,7 @@ def uav_reached_waypoint(
 def _drive_vehicle_towards(i, b, guidance_position=None):
     if state.master_flag and i < len(state.vehicles):
         position = guidance_position
+        source = "new carrot from E4"
         if position is None:
             # No pursuit target this tick (telemetry hiccup -- lat/lon None or
             # an exception in pursuit_target_with_avoidance). This used to fall
@@ -562,7 +671,10 @@ def _drive_vehicle_towards(i, b, guidance_position=None):
             # circling it. Hold the last good target instead, and if there
             # isn't one yet, command nothing at all this tick.
             position = state.uav_lookahead_points.get(i)
+            source = "HELD last carrot (E4 gave none)"
             if position is None:
+                if phase_e_debug(i):
+                    print("[PHASE E | E5] NOTHING sent: no carrot this tick and no earlier one")
                 return
         state.uav_lookahead_points[i] = position
         current_position = (position[0] * 2, position[1] * 2)
@@ -573,4 +685,30 @@ def _drive_vehicle_towards(i, b, guidance_position=None):
             point1 = LocationGlobalRelative(lat, lon, state.same_height)
         else:
             point1 = LocationGlobalRelative(lat, lon, state.different_height[i])
+        if phase_e_debug(i):
+            try:
+                mode = state.vehicles[i].mode.name
+            except Exception:
+                mode = "?"
+            alt_source = (
+                "same_height" if state.same_alt_flag else f"different_height[{i}]"
+            )
+            print(
+                f"[PHASE E | E5] send ({source}): sim ({position[0]:.1f}, {position[1]:.1f}) "
+                f"x2 -> ({current_position[0]:.0f} m, {current_position[1]:.0f} m) from origin"
+            )
+            print(
+                f"    cartToGeo -> lat {lat:.6f}, lon {lon:.6f}   alt {point1.alt} m "
+                f"({alt_source}, above home)"
+            )
+            print(
+                f"    simple_goto -> UAV sysid {state.pos_array[i] if i < len(state.pos_array) else '?'}"
+                f"  mode {mode}"
+                + ("" if mode == "GUIDED" else "   WARNING not GUIDED: ArduPilot ignores this target")
+            )
         state.vehicles[i].simple_goto(point1)
+    elif phase_e_debug(i):
+        print(
+            f"[PHASE E | E5] skipped: master_flag={state.master_flag}, "
+            f"vehicles={len(state.vehicles)} (no real UAV {i} to command)"
+        )

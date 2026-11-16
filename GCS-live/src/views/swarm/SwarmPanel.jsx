@@ -7,7 +7,11 @@ import {
   FormControl,
   InputLabel,
   Input,
+  FormControlLabel,
+  Switch,
 } from '@material-ui/core';
+import { isUnsafeTerrainVisible } from '~/features/terrain-safety/selectors';
+import { setUnsafeTerrainVisible } from '~/features/terrain-safety/slice';
 import { getCurrentServerState } from '~/features/servers/selectors';
 import { showNotification } from '~/features/snackbar/slice';
 import { MessageSemantics } from '~/features/snackbar/types';
@@ -97,6 +101,7 @@ const SwarmPanel = ({
   onOpen,
   loadMission,
   uavTraceLayer,
+  terrainVisible,
 }) => {
   useEffect(() => {
     if (connection !== ConnectionState.CONNECTED) {
@@ -568,6 +573,17 @@ const SwarmPanel = ({
             >
               Set Origin
             </Button>
+            <FormControlLabel
+              label='Terrain'
+              control={
+                <Switch
+                  checked={Boolean(terrainVisible)}
+                  onChange={(event) =>
+                    dispatch(setUnsafeTerrainVisible(event.target.checked))
+                  }
+                />
+              }
+            />
           </FormControl>
         </Box>
         {/* "Automate Goals": one drawn point -> one non-overlapping loiter
@@ -856,6 +872,7 @@ export default connect(
     uavTraceLayer: getLayersInBottomFirstOrder(state).find(
       (layer) => layer.type === LayerType.UAV_TRACE
     ),
+    terrainVisible: isUnsafeTerrainVisible(state),
   }),
   // mapDispatchToProps
   (dispatch) => ({

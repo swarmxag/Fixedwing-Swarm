@@ -42,7 +42,7 @@ export const hasPrefix: (prefix: string) => (input: string) => boolean =
 export const stripPrefix: (
   prefix: string
 ) => (input: string) => string | undefined = (prefix) => (input) => {
-  if (input.startsWith(prefix)) {
+  if (input?.startsWith(prefix)) {
     return input.slice(prefix.length);
   }
 

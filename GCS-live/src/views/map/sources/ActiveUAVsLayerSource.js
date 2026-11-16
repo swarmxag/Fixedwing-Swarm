@@ -167,7 +167,9 @@ class ActiveUAVsLayerSource extends React.Component {
     }
 
     const { source } = this._sourceRef;
-    const getFeatureById = source.getFeatureById.bind(source);
+    // OpenLayers' getFeatureById calls id.toString(), so skip nil ids
+    const getFeatureById = (id) =>
+      id == null ? undefined : source.getFeatureById(id);
     let features;
 
     features = difference(newSelection, oldSelection)

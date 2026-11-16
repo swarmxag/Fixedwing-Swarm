@@ -94,6 +94,18 @@ def _bring_up_simulation():
             pass
 
 
+def _bot_positions_text():
+    """One-line 'idx(sysid)=(x,y)' summary of every sim bot, for debug prints."""
+    try:
+        return "  ".join(
+            f"[{i}](sysid {state.pos_array[i] if i < len(state.pos_array) else '?'})"
+            f"=({b.x:.1f},{b.y:.1f})"
+            for i, b in enumerate(state.s.swarm)
+        )
+    except Exception as e:
+        return f"<unavailable: {e!r}>"
+
+
 def _dispatch_one(data):
     """Runs every dispatch-loop handler for one already-fetched command,
     in the original's exact order. Returns True if the caller must
@@ -101,10 +113,20 @@ def _dispatch_one(data):
     `continue`), matching goal.py/split.py's own contract."""
     runner._reset_mission_state()
     print("!!msg", data)
+    is_goal = data.startswith(b"goal")
+    if is_goal:
+        print(f"[PHASE D | Step 11] _dispatch_one: mission state reset, dispatching {data[:40]!r}...")
     if data == b"stop":
         runner.clear_all_active_tasks()
         return True
+    if is_goal:
+        print(f"[PHASE D | Step 11] BEFORE GPS sync : {_bot_positions_text()}")
     sync_swarm_with_telemetry()
+    if is_goal:
+        with state.active_goal_tasks_lock:
+            busy = sorted(state.active_goal_tasks.keys())
+        print(f"[PHASE D | Step 11] AFTER  GPS sync : {_bot_positions_text()}")
+        print(f"    (idle bots snapped to live GPS; busy bot indexes {busy} left to the runner)")
 
     admin.apply_origin_update(data)
     admin.reload_geofence(data)
@@ -165,12 +187,20 @@ def run():
             if _next_data is not None:
                 data, address = _next_data, _next_address
                 _next_data, _next_address = None, None
+                print(
+                    f"[PHASE D | Step 11] main loop PICKED UP preempting command "
+                    f"(no idle wait) : {data[:60]!r}"
+                )
             else:
                 while sockets.pending_command.seq <= state.last_seq:
                     time.sleep(0.01)
                 data = sockets.pending_command.data
                 address = sockets.pending_command.address
                 state.last_seq = sockets.pending_command.seq
+                print(
+                    f"[PHASE D | Step 11] main loop PICKED UP seq {state.last_seq} "
+                    f"(idle wait) : {data[:60]!r}"
+                )
 
             if _dispatch_one(data):
                 continue
@@ -181,6 +211,10 @@ def run():
             # next iteration -- no idle wait for a fresh mailbox seq.
             _next_data, _next_address = preempt.data, preempt.address
             state.last_seq = sockets.pending_command.seq
+            print(
+                f"[PHASE D | preempt] running mission interrupted by {preempt.data[:60]!r} "
+                "-> dispatching it next iteration"
+            )
         except Exception as e:
             # Previously a bare `pass` here -- any exception inside a mission
             # loop (search/split/goal/home/...) silently killed the mission for

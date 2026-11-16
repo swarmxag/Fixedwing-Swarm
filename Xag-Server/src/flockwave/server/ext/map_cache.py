@@ -26,6 +26,7 @@ blueprint = make_blueprint("map_cache", __name__)
 
 class MAPBOX(Enum):
     SATELLITE = "mapbox.satellite"
+    SATELLITE_STREETS = "mapbox.satelliteStreets"
     STATIC = "mapbox.static"
     VECTOR = "mapbox.vector"
 
@@ -44,6 +45,7 @@ reverse_lookup = {
 tile_sources = {
     MAPBOX.STATIC: "https://api.mapbox.com/styles/v1/mapbox/streets-v11/tiles/512/{z}/{x}/{y}@2x?access_token={apikey}",
     MAPBOX.SATELLITE: "https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token={apikey}",
+    MAPBOX.SATELLITE_STREETS: "https://api.mapbox.com/styles/v1/mapbox/satellite-streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token={apikey}",
     MAPBOX.VECTOR: "https://{a-d}.tiles.mapbox.com/v4/mapbox.mapbox-streets-v8/{z}/{x}/{y}.vector.pbf?access_token=${apikey}",
     MAPTILER.BASIC: "https://api.maptiler.com/maps/basic/{z}/{x}/{y}@2x.png?key={apikey}",
     MAPTILER.HYBRID: "https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}@2x.jpg?key={apikey}",

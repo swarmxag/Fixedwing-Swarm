@@ -1,0 +1,62 @@
+[1mdiff --git a/Xag-Server/src/flockwave/server/app.py b/Xag-Server/src/flockwave/server/app.py[m
+[1mindex 7c5e1fa..db935d9 100644[m
+[1m--- a/Xag-Server/src/flockwave/server/app.py[m
+[1m+++ b/Xag-Server/src/flockwave/server/app.py[m
+[36m@@ -1274,6 +1274,25 @@[m [mclass SkybrushServer(DaemonApp):[m
+                     if not is_server_running("medur_fixed_wing.exe"):[m
+                         print("[fence] swarm script not running, launching...")[m
+                         run_server_exe()[m
+[32m+[m
+[32m+[m[32m                    # Step 2: build/cache the terrain elevation grid for the[m
+[32m+[m[32m                    # Origin operating area (the outer fence polygon). Fired[m
+[32m+[m[32m                    # in the background so it never delays this response --[m
+[32m+[m[32m                    # same relationship the SRTM tile pre-fetch in Step 1 has[m
+[32m+[m[32m                    # to the "Set Origin" request on the frontend side.[m
+[32m+[m[32m                    from flockwave.server.ext.terrain import ([m
+[32m+[m[32m                        generate_terrain_grid_for_origin,[m
+[32m+[m[32m                    )[m
+[32m+[m
+[32m+[m[32m                    outer_polygon = coords[label.index("outer")][m
+[32m+[m[32m                    self.run_in_background([m
+[32m+[m[32m                        generate_terrain_grid_for_origin,[m
+[32m+[m[32m                        self,[m
+[32m+[m[32m                        outer_polygon,[m
+[32m+[m[32m                        generated_origin,[m
+[32m+[m[32m                        protected=True,[m
+[32m+[m[32m                    )[m
+[32m+[m
+                     result = coords[m
+             except Exception:[m
+                 print("[fence] EXCEPTION while handling fence message:")[m
+[36m@@ -1760,7 +1779,15 @@[m [mclass SkybrushServer(DaemonApp):[m
+             from .socket.globalVariable import update_Takeoff_Alt[m
+ [m
+             alt = parameters.pop("alt")[m
+[32m+[m[32m            print(alt,"altitude.......................................")[m
+             update_Takeoff_Alt(alt)[m
+[32m+[m
+[32m+[m[32m            # Terrain safety: the Takeoff command itself is the trigger. The[m
+[32m+[m[32m            # commanded `alt` becomes the safety altitude right now, without[m
+[32m+[m[32m            # waiting for the UAV to move or for telemetry to change.[m
+[32m+[m[32m            from .terrain_safety import on_takeoff_commanded[m
+[32m+[m
+[32m+[m[32m            on_takeoff_commanded(self, alt, uav_ids)[m
+             point = parameters.pop("coords")[m
+             log.warning(str(point))[m
+             speed = parameters.pop("speed")[m
+[36m@@ -1969,8 +1996,15 @@[m [mclass SkybrushServer(DaemonApp):[m
+         Parameters:[m
+             uav_ids: list of UAV IDs[m
+         """[m
+[32m+[m[32m        uav_ids = list(uav_ids)[m
+         self.rate_limiters.request_to_send("UAV-INF", uav_ids)[m
+ [m
+[32m+[m[32m        # Terrain safety: telemetry changed for these UAVs (event-driven, no[m
+[32m+[m[32m        # polling; returns at once unless something needs tracking).[m
+[32m+[m[32m        from .terrain_safety import on_uav_status_updated[m
+[32m+[m
+[32m+[m[32m        on_uav_status_updated(self, uav_ids)[m
+[32m+[m
+     async def run(self) -> None:[m
+         self.run_in_background(self.command_execution_manager.run)[m
+         self.run_in_background(self.message_hub.run)[m

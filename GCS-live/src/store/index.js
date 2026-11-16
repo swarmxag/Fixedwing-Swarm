@@ -13,7 +13,7 @@ import createDeferred from 'p-defer';
 import createDebounce from 'redux-debounce';
 import { createPromise } from 'redux-promise-middleware';
 import createSagaMiddleware from 'redux-saga';
-import { persistStore, persistReducer } from 'redux-persist';
+import { createTransform, persistStore, persistReducer } from 'redux-persist';
 import {
   createBlacklistFilter,
   createFilter,
@@ -31,6 +31,17 @@ import reducer from './reducers';
 import migrations from './migrations';
 import { defaultStateReconciler, pristineReconciler } from './reconciler';
 import { bindSelectors } from './subscriptions';
+
+function sanitizeMapSelection(mapState) {
+  if (!mapState || !Array.isArray(mapState.selection)) {
+    return mapState;
+  }
+
+  return {
+    ...mapState,
+    selection: mapState.selection.filter((id) => id != null),
+  };
+}
 
 /**
  * Configuration of `redux-persist` to store the application state.
@@ -57,6 +68,8 @@ const persistConfig = {
     'datasets',
     'detachablePanels',
     'docks',
+    // saved images and download progress are fetched again on every connection
+    'imagery',
     'localServer',
     'log',
     'messages',
@@ -111,6 +124,13 @@ const persistConfig = {
 
     // We do not wish to save 3D view tooltips, camera pose or the scene ID
     createBlacklistFilter('threeD', ['camera', 'tooltip', 'sceneId']),
+
+    // Strip null/undefined ids from the saved map selection. Clicking an
+    // id-less map feature used to put a null in there, which then crashed
+    // every selection selector (and ActiveUAVsLayerSource) on each launch.
+    createTransform(sanitizeMapSelection, sanitizeMapSelection, {
+      whitelist: ['map'],
+    }),
   ],
 };
 

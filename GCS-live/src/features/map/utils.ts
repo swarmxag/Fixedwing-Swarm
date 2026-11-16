@@ -34,10 +34,15 @@ export function updateSelection(
   add: string[],
   remove: string[] = []
 ): string[] {
-  const result = difference(current, remove);
+  // Drop null/undefined ids. OpenLayers features drawn without an id (e.g.
+  // the "Automate Goals" preview circles) report getId() as null/undefined
+  // when clicked, and a nil id in the selection crashes every
+  // selectionForSubset() selector (stripPrefix calls input.startsWith).
+  const result = difference(current, remove).filter((id) => id != null);
+  const validAdd = add ? add.filter((id) => id != null) : [];
 
-  if (add && add.length > 0) {
-    result.splice(0, 0, ...add);
+  if (validAdd.length > 0) {
+    result.splice(0, 0, ...validAdd);
     return uniq(result);
   }
 
