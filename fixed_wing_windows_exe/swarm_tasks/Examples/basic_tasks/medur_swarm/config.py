@@ -211,7 +211,7 @@ GUIDED_CIRCLE_BOT_FALLBACK_SPEED_MS = 20.0
 # Same-altitude mode: base + k * RING_STEP_M (height can't separate them).
 # Simulated closest approach, same height, 18/25 m/s: 50 m apart ~47 m,
 # 60 m ~57 m without avoidance (about 90-100 m with it); 10 m apart ~9 m.
-GUIDED_CIRCLE_RINGS = True
+GUIDED_CIRCLE_RINGS = False
 GUIDED_CIRCLE_RING_COUNT = 3
 GUIDED_CIRCLE_RING_BAND_M = 100.0
 GUIDED_CIRCLE_RING_MIN_VERTICAL_M = 25.0

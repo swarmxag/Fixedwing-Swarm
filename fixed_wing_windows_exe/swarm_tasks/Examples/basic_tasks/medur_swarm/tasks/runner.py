@@ -85,6 +85,7 @@ def clear_all_active_tasks():
     # Drop the stored "Automate Goals" layout too, so a later on-board
     # radius change doesn't silently resurrect a stopped loiter formation.
     state.autogoal_params = None
+    state.autogoal_layouts = []
     state.goal_min_distance.clear()
     state.bot_step_last_time.clear()
     print("[goal-task] cleared by stop")
@@ -190,6 +191,10 @@ def assign_autogoal_tasks(
                 "guided_circle_direction": guided_circle_direction,
                 "circle_slot": 0,
                 "circle_slot_count": 1,
+                # Part of the "Automate Goals" layout: a radius change only
+                # re-spaces UAVs still carrying this (goal.regenerate_autogoal)
+                # and never pulls another UAV in.
+                "autogoal": True,
             }
     print(
         "[autogoal-task] assigned",
@@ -286,14 +291,18 @@ def _mission_takeover(i, b, task):
     later) or "done" (nothing left for it)."""
     mission_id = task.get("mission_id")
     pending = [
-        a for a in mission_leftover_areas
+        a
+        for a in mission_leftover_areas
         if not a["claimed"] and a["mission_id"] == mission_id
     ]
     if not pending:
         return "done"
     others = [
-        (k, t) for k, t in state.active_goal_tasks.items()
-        if k != i and t.get("type") == "mission" and t.get("mission_id") == mission_id
+        (k, t)
+        for k, t in state.active_goal_tasks.items()
+        if k != i
+        and t.get("type") == "mission"
+        and t.get("mission_id") == mission_id
         and k < len(state.s.swarm)
     ]
     best = None
@@ -553,11 +562,11 @@ def _time_to_area(k, area_start, grid_indexes, line_counts):
     to area_start. All UAVs fly at the same airspeed, so distance ~ time."""
     bot = state.s.swarm[k]
     if grid_indexes[k] < int(line_counts[k]):
-        rest = _lane_points(state.all_uav_csv_grid_array[k])[int(grid_indexes[k]):]
+        rest = _lane_points(state.all_uav_csv_grid_array[k])[int(grid_indexes[k]) :]
     elif takeover_in_progress(k):
         seg = state.removed_grid_path_array[k]
         start = state.removed_grid_path_array_start_val[k]
-        rest = _lane_points(state.removed_grid_filename[k])[start:seg[1]]
+        rest = _lane_points(state.removed_grid_filename[k])[start : seg[1]]
     else:
         rest = []
     length, (ex, ey) = _path_left(bot.x, bot.y, rest)
@@ -594,7 +603,11 @@ def claim_nearest_leftover_area(
                 key = (str(state.removed_uav_grid[x]), start, sooner[1])
                 if key not in _takeover_wait_logged:
                     _takeover_wait_logged.add(key)
-                    uav_k = state.pos_array[sooner[1]] if sooner[1] < len(state.pos_array) else sooner[1]
+                    uav_k = (
+                        state.pos_array[sooner[1]]
+                        if sooner[1] < len(state.pos_array)
+                        else sooner[1]
+                    )
                     uav_i = state.pos_array[i] if i < len(state.pos_array) else i
                     print(
                         f"[takeover] {os.path.basename(str(state.removed_uav_grid[x]))} "
@@ -640,7 +653,9 @@ def _keep_lane_copy(path):
         folder = os.path.join(os.path.dirname(path), "removed")
         os.makedirs(folder, exist_ok=True)
         stem = os.path.splitext(os.path.basename(path))[0]
-        copy = os.path.join(folder, f"{stem}_diverted_{time.strftime('%Y%m%d_%H%M%S')}.csv")
+        copy = os.path.join(
+            folder, f"{stem}_diverted_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+        )
         shutil.copy2(path, copy)
         return copy
     except Exception as e:
@@ -678,7 +693,10 @@ def keep_diverted_search_work(
             paths[i] = _keep_lane_copy(paths[i])
         before = len(state.removed_uav_grid), len(state.deferred_removed_segments)
         _preserve_removed_search_work(i, selected_indexes, paths, grid_indexes)
-        kept = (len(state.removed_uav_grid), len(state.deferred_removed_segments)) != before
+        kept = (
+            len(state.removed_uav_grid),
+            len(state.deferred_removed_segments),
+        ) != before
         print(
             f"[mission-topology] UAV {state.pos_array[i] if i < len(state.pos_array) else i} "
             f"diverted from the search -- its unfinished lane "
@@ -894,7 +912,8 @@ def _same_goal(a, b):
     return (
         a is not None
         and b is not None
-        and 2.0 * math.hypot(a[0] - b[0], a[1] - b[1]) <= config.GUIDED_CIRCLE_SAME_GOAL_M
+        and 2.0 * math.hypot(a[0] - b[0], a[1] - b[1])
+        <= config.GUIDED_CIRCLE_SAME_GOAL_M
     )
 
 
@@ -914,7 +933,7 @@ def _original_loiter_radius(i):
 def _write_loiter_radius(vehicle, value, why):
     def write():
         try:
-            vehicle.parameters["WP_LOITER_RAD"] = value
+            # vehicle.parameters["WP_LOITER_RAD"] = value
             print(f"[loiter-ring] WP_LOITER_RAD -> {value:.0f} m ({why})")
         except Exception as e:
             print(f"[loiter-ring] WP_LOITER_RAD write failed ({why})", e)
@@ -940,7 +959,9 @@ def _ring_candidates(base):
         return [base + k * step for k in range(len(state.vehicles) + 1)]
     count = max(1, int(config.GUIDED_CIRCLE_RING_COUNT))
     band = config.GUIDED_CIRCLE_RING_BAND_M
-    in_band = [base + band * k / (count - 1) for k in range(count)] if count > 1 else [base]
+    in_band = (
+        [base + band * k / (count - 1) for k in range(count)] if count > 1 else [base]
+    )
     outer = [in_band[-1] + step * (k + 1) for k in range(len(state.vehicles))]
     return in_band + outer
 
@@ -974,9 +995,7 @@ def _pick_ring(i, center, base):
             continue
         h = _commanded_height(j)
         group.append((h if h is not None else 0.0, j))
-    rank = sorted(group).index(
-        (my_height if my_height is not None else 0.0, i)
-    )
+    rank = sorted(group).index((my_height if my_height is not None else 0.0, i))
     candidates = _ring_candidates(base)
 
     def blocked(radius):
@@ -1070,6 +1089,68 @@ def _restore_loiter_rings():
         _write_loiter_radius(
             entry["vehicle"], entry["original"], f"UAV {sys_id} restored"
         )
+
+
+def apply_loiter_radius_change(indexes, signed_radius):
+    """The operator changed the loiter radius of UAVs `indexes` (the server
+    has already written WP_LOITER_RAD = signed_radius on them). Keep the ring
+    bookkeeping in step so the old radius is never written back:
+      1. the saved "original" radius becomes the new one, so a later restore
+         puts back what the operator set last;
+      2. selected UAVs circling with a ring get their ring re-picked around
+         the new radius (base = new radius), so UAVs sharing a goal stay on
+         separate rings and later arrivals use the new base.
+    UAVs not in `indexes` are not touched; no task is replaced."""
+    try:
+        signed_radius = float(signed_radius)
+    except (TypeError, ValueError):
+        return
+    if signed_radius == 0 or not indexes:
+        return
+    new_abs = abs(signed_radius)
+    with state.active_goal_tasks_lock:
+        for i in indexes:
+            if i >= len(state.pos_array):
+                continue
+            sys_id = state.pos_array[i]
+            with _ring_lock:
+                entry = _ring_originals.get(sys_id)
+                if entry is not None:
+                    entry["original"] = signed_radius
+                    print(
+                        f"[loiter-ring] UAV {sys_id} saved radius -> "
+                        f"{signed_radius:.0f} m (radius change)"
+                    )
+        if not config.GUIDED_CIRCLE_RINGS or not state.master_flag:
+            return
+        circling = []
+        for i in indexes:
+            task = state.active_goal_tasks.get(i)
+            if (
+                task
+                and task.get("type") == "guided_circle"
+                and task.get("ring")
+                and i < len(state.vehicles)
+            ):
+                circling.append(i)
+        # Drop the old rings first so they don't block the new picks.
+        for i in circling:
+            state.active_goal_tasks[i]["ring"] = None
+        for i in circling:
+            task = state.active_goal_tasks[i]
+            slot, radius = _pick_ring(i, task["center"], new_abs)
+            task["ring"] = {"slot": slot, "base": new_abs, "radius": radius}
+            sys_id = state.pos_array[i]
+            if abs(radius - new_abs) > 0.5:
+                _write_loiter_radius(
+                    state.vehicles[i],
+                    math.copysign(radius, signed_radius),
+                    f"UAV {sys_id} ring slot {slot} after radius change",
+                )
+            print(
+                f"[loiter-ring] UAV {sys_id} slot {slot}: radius {radius:.0f} m "
+                f"(base {new_abs:.0f}, radius change)"
+            )
 
 
 def _start_guided_circle_task(i, task):
@@ -1166,6 +1247,8 @@ def _start_guided_circle_task(i, task):
         # notice a mid-flight WP_LOITER_RAD change and redraw the ring.
         "radius": radius,
         "direction": direction,
+        # Still part of the "Automate Goals" layout once circling.
+        "autogoal": bool(task.get("autogoal")),
     }
 
 
@@ -1482,7 +1565,11 @@ def _drive_mission_task(i, b, task, completed):
     # UAV-to-UAV separation -- same guidance goal/search/split all use now,
     # instead of the CSV-line-anchored curve/line look-ahead this used to
     # compute from the bot's own position alone.
-    if is_last_point and already_at_goal and state.master_flag:
+    if (
+        is_last_point
+        and (already_at_goal or line_index >= num_lines)
+        and state.master_flag
+    ):
         # The bot sits on its LAST point waiting for the real UAV to fly
         # through it (uav_reached_waypoint). A point ahead of a parked bot
         # swings with its jittering heading and the UAV only orbits it, never

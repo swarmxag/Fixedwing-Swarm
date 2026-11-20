@@ -39,6 +39,7 @@ def check_for_new_command(started_seq):
     # original single-file script.
     from medur_swarm.tasks.goal import (
         handle_concurrent_autogoal_command,
+        handle_concurrent_autogoal_radius_command,
         handle_concurrent_goal_command,
     )
     from medur_swarm.tasks.search import handle_concurrent_search_command
@@ -62,6 +63,7 @@ def check_for_new_command(started_seq):
                         or handle_concurrent_search_command(pending_command.data)
                         or handle_concurrent_split_command(pending_command.data)
                         or handle_concurrent_different_command(pending_command.data)
+                        or handle_concurrent_autogoal_radius_command(pending_command.data)
                         or handle_concurrent_remove_command(pending_command.data)
                         or handle_concurrent_add_command(pending_command.data)
                     )

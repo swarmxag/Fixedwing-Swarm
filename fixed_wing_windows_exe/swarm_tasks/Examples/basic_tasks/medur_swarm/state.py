@@ -185,6 +185,9 @@ active_goal_tasks = {}
 # re-size every UAV's circle without the operator re-selecting. None until
 # the first autogoal command of the run.
 autogoal_params = None
+# One saved layout per auto-goal group (same keys as autogoal_params), so a
+# radius change re-spaces every group, not only the latest one.
+autogoal_layouts = []
 # A task replacement must be atomic with the runner tick that reads and
 # drives it. RLock permits the task drivers' small state updates while the
 # runner holds this lock, preventing an overwritten task from issuing one

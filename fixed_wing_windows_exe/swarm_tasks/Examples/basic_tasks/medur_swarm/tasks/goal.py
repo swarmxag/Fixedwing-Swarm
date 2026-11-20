@@ -20,7 +20,11 @@ import locatePosition
 from medur_swarm import config, state
 from medur_swarm.utils import parse_selected_uav_ids, selected_swarm_indexes
 from medur_swarm.uav.telemetry import live_gps_plot_points
-from medur_swarm.tasks.runner import assign_goal_tasks, assign_autogoal_tasks
+from medur_swarm.tasks.runner import (
+    assign_goal_tasks,
+    assign_autogoal_tasks,
+    apply_loiter_radius_change,
+)
 from medur_swarm.communication.dispatch import check_for_new_command, MissionPreempted
 from medur_swarm.boundary import FenceViolation
 from medur_swarm.goal_point_generator import (
@@ -314,7 +318,7 @@ def _apply_autogoal(
 
     per_uav_xy = _autogoal_centers_to_sim_xy(centers_latlon)
     assign_autogoal_tasks(selected_indexes, per_uav_xy, radius, direction)
-    state.autogoal_params = {
+    layout = {
         "goal_lat": goal_lat,
         "goal_lon": goal_lon,
         "direction": direction,
@@ -323,6 +327,17 @@ def _apply_autogoal(
         "safety_margin_m": safety_margin_m,
         "selected_indexes": list(selected_indexes),
     }
+    # A UAV belongs to one group only: take these UAVs out of older groups,
+    # drop groups left empty, and keep this one as its own group.
+    taken = set(selected_indexes)
+    for old in state.autogoal_layouts:
+        old["selected_indexes"] = [
+            i for i in old["selected_indexes"] if i not in taken
+        ]
+    state.autogoal_layouts = [
+        old for old in state.autogoal_layouts if old["selected_indexes"]
+    ] + [layout]
+    state.autogoal_params = layout
     print(
         "[autogoal] centers",
         centers_latlon,
@@ -336,41 +351,124 @@ def _apply_autogoal(
     return True
 
 
+def _still_on_autogoal(i):
+    """UAV i is still flying (or circling on) the "Automate Goals" layout --
+    not given another command since."""
+    with state.active_goal_tasks_lock:
+        task = state.active_goal_tasks.get(i)
+    return bool(task and task.get("autogoal"))
+
+
 def regenerate_autogoal(
-    new_radius=None, new_bearing_deg=None, new_safety_margin_m=None
+    new_radius=None,
+    new_bearing_deg=None,
+    new_safety_margin_m=None,
+    changed_indexes=None,
 ):
-    """Rebuild the "Automate Goals" layout from the last-applied inputs,
-    overriding only what is passed. Called when the loiter radius is
-    changed on board mid-flight (see the 'autogoalrad' command) -- the
-    circles re-size and re-space and every UAV is re-tasked to its new
-    center, all while flying."""
-    params = getattr(state, "autogoal_params", None)
-    if not params:
+    """Radius change on board mid-flight (the 'autogoalrad' command): re-space
+    every "Automate Goals" GROUP that has a changed UAV still on it. Each group
+    keeps its own goal point, bearing and margin; only what is passed is
+    overridden.
+
+    Only UAVs STILL on auto-goal are re-spaced: a UAV given another command
+    since (goal, search, ...) is left alone, never pulled back.
+    changed_indexes: the UAVs whose radius was changed; if given (non-empty),
+    a group with none of them on it is left unchanged. Groups nobody flies any
+    more are forgotten. Returns True if any group was rebuilt."""
+    layouts = list(getattr(state, "autogoal_layouts", []))
+    if not layouts:
         print("[autogoal] regenerate skipped -- no active Automate Goals layout")
         return False
-    radius = float(new_radius) if new_radius is not None else params["radius"]
-    bearing_deg = (
-        float(new_bearing_deg) if new_bearing_deg is not None else params["bearing_deg"]
+    rebuilt = False
+    refused = None
+    for params in layouts:
+        on_layout = [
+            i
+            for i in params["selected_indexes"]
+            if i < len(state.pos_array) and _still_on_autogoal(i)
+        ]
+        if not on_layout:
+            continue  # forgotten below
+        ids = [state.pos_array[i] for i in on_layout]
+        if changed_indexes and not set(changed_indexes) & set(on_layout):
+            print(
+                f"[autogoal] radius change is not for auto-goal group {ids} "
+                "-- unchanged"
+            )
+            continue
+        radius = float(new_radius) if new_radius is not None else params["radius"]
+        bearing_deg = (
+            float(new_bearing_deg)
+            if new_bearing_deg is not None
+            else params["bearing_deg"]
+        )
+        safety_margin_m = (
+            float(new_safety_margin_m)
+            if new_safety_margin_m is not None
+            else params["safety_margin_m"]
+        )
+        print(f"[autogoal] radius {radius:.0f} m -- re-spacing auto-goal group {ids}")
+        try:
+            if _apply_autogoal(
+                params["goal_lat"],
+                params["goal_lon"],
+                params["direction"],
+                radius,
+                on_layout,
+                bearing_deg,
+                safety_margin_m,
+            ):
+                rebuilt = True
+        except FenceViolation as e:
+            # This group keeps its old centres; other groups still re-space.
+            print(f"[fence] radius change refused for auto-goal group {ids}:", e)
+            refused = refused or e
+    # Forget groups with no UAV left on auto-goal.
+    state.autogoal_layouts = [
+        l
+        for l in state.autogoal_layouts
+        if any(
+            i < len(state.pos_array) and _still_on_autogoal(i)
+            for i in l["selected_indexes"]
+        )
+    ]
+    if not state.autogoal_layouts:
+        print("[autogoal] no UAV is on an auto-goal layout any more")
+    state.autogoal_params = (
+        state.autogoal_layouts[-1] if state.autogoal_layouts else None
     )
-    safety_margin_m = (
-        float(new_safety_margin_m)
-        if new_safety_margin_m is not None
-        else params["safety_margin_m"]
-    )
-    # Re-resolve indexes against the current fleet in case a UAV was
-    # added/removed since the layout was first assigned.
-    selected_indexes = [
-        i for i in params["selected_indexes"] if i < len(state.pos_array)
-    ] or params["selected_indexes"]
-    return _apply_autogoal(
-        params["goal_lat"],
-        params["goal_lon"],
-        params["direction"],
-        radius,
-        selected_indexes,
-        bearing_deg,
-        safety_margin_m,
-    )
+    if refused is not None and not rebuilt:
+        raise refused  # nothing re-spaced: report it as refused, as before
+    return rebuilt
+
+
+def _autogoal_radius_change(data):
+    """'autogoalrad_<radius>_<idsJson>': re-space the auto-goal circles of the
+    selected UAVs that are on the layout (see regenerate_autogoal). Returns
+    True if the layout was rebuilt."""
+    parts = data.decode("utf-8").split("_", 2)
+    signed_radius = float(parts[1])  # negative = anticlockwise
+    new_radius = abs(signed_radius)
+    ids = parse_selected_uav_ids(parts[2] if len(parts) > 2 else None)
+    changed_indexes = selected_swarm_indexes(ids) if ids else None
+    if changed_indexes:
+        # Common-goal rings: never write the old radius back (see runner).
+        apply_loiter_radius_change(changed_indexes, signed_radius)
+    return regenerate_autogoal(new_radius=new_radius, changed_indexes=changed_indexes)
+
+
+def handle_concurrent_autogoal_radius_command(command_data):
+    """A radius change arriving while a mission runs: handled alongside it,
+    never preempting it (same as a 'different' height change)."""
+    if not command_data.startswith(b"autogoalrad_"):
+        return False
+    try:
+        _autogoal_radius_change(command_data)
+    except FenceViolation:
+        raise
+    except Exception as e:
+        print("[concurrent autogoalrad] failed", e)
+    return True
 
 
 def handle_concurrent_autogoal_command(command_data):
@@ -475,14 +573,14 @@ def run_autogoal_radius_command(data):
     if not data.startswith(b"autogoalrad_"):
         return
     try:
-        parts = data.decode("utf-8").split("_")
-        new_radius = float(parts[1])
-        if regenerate_autogoal(new_radius=new_radius):
+        if _autogoal_radius_change(data):
             # This command preempted the autogoal plot loop to get here;
             # re-enter it on the regenerated layout so the visualizer keeps
             # updating (a purely-background loiter doesn't redraw itself).
-            params = getattr(state, "autogoal_params", None) or {}
-            _plot_goal_tasks(params.get("selected_indexes", []), label="autogoal")
+            plotted = []
+            for params in getattr(state, "autogoal_layouts", []):
+                plotted += [i for i in params["selected_indexes"] if i not in plotted]
+            _plot_goal_tasks(plotted, label="autogoal")
         return True
     except (MissionPreempted, FenceViolation):
         raise

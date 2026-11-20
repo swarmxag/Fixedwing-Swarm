@@ -192,7 +192,6 @@ const performMassOperation =
           coords: [Number(data.points[0][1]), Number(data.points[0][0])],
           alt:getTakeOff(store.getState()),
           alt_diff: getTakeOffDiff(store.getState()),
-          speed: getSpeed(store.getState()),
           ids: uavs,
           ...finalArgs,
         };

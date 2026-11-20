@@ -18,9 +18,8 @@ import {showNotification} from "~/features/snackbar/slice";
 import {MessageSemantics} from "~/features/snackbar/types";
 import {changeRadius, changeDirection, changeSpeed} from "~/features/swarm/slice";
 import {getRadius,getDirection,getSpeed} from "~/features/swarm/selectors";
-import { getUAVIdList} from "~/features/uavs/selectors";
+import { getSelectedUAVIds} from "~/features/uavs/selectors";
 import {closeAppSettingsDialog} from "~/features/settings/actions";
-
 const SwarmUavsTab = ({dispatch,speed,radius,direction,selectedIds,onClose}) => {
 
   const OnSubmit = async (msg) => {
@@ -54,8 +53,6 @@ const SwarmUavsTab = ({dispatch,speed,radius,direction,selectedIds,onClose}) => 
     }
   }
 
-  const handleSettings = async (msg) => {}
-
   return (
     <FormGroup style={{marginBottom: 3}}>
       <FormControl style={{alignItems: 'center', flexDirection: 'row',gap:10}}>
@@ -65,8 +62,8 @@ const SwarmUavsTab = ({dispatch,speed,radius,direction,selectedIds,onClose}) => 
         />
         <SimpleAirspeedField
           name='airspeedThreshold'
-          min={18}
-          max={22}
+          min={15}
+          max={35}
           value={speed}
           variant='standard'
           onChange={(event) => dispatch(changeSpeed({speed: parseInt(event.target.value)}))}
@@ -129,7 +126,7 @@ export default connect(
     speed: getSpeed(state),
     direction: getDirection(state),
     radius: getRadius(state),
-    selectedIds:getUAVIdList(state)
+    selectedIds:getSelectedUAVIds(state)
   }),
   (dispatch) => ({
     dispatch,

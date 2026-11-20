@@ -979,12 +979,14 @@ class SkybrushServer(DaemonApp):
                     await uav.driver._set_parameter_single(
                         uav, "WP_LOITER_RAD", int(rad)
                     )
-            # Additive: if an "Automate Goals" layout is running on the
-            # swarm computer, tell it to regenerate every loiter circle at
-            # the new radius (re-spaced so they still don't overlap). No
-            # effect on the autopilot push above; a no-op on the swarm
-            # side when no autogoal layout is active.
-            autogoal_radius_socket(parameters.get("radius"), selectedIds)
+            # Tell the swarm the radius of these UAVs changed. It re-spaces the
+            # "Automate Goals" circles ONLY of selected UAVs that are still on
+            # auto-goal (goal.regenerate_autogoal); any other UAV -- and any UAV
+            # given another command since -- is never pulled into auto-goal,
+            # and the running mission is not interrupted.
+            # Signed (negative = anticlockwise) so the swarm's saved ring radius
+            # keeps the direction just set; auto-goal spacing uses abs().
+            autogoal_radius_socket(int(rad), selectedIds)
 
         if msg == "setaltitude":
             alts = parameters.pop("alts", "")
@@ -1838,7 +1840,7 @@ class SkybrushServer(DaemonApp):
         global outer_boundary
         return outer_boundary
 
-    async def check_height(self, ids, speed, res):
+    async def check_height(self, ids, res):
         """Once airborne, sends each UAV to its first guided point at
         takeoff_alt + slot * alt_diff, both entered by the operator at takeoff.
         `alt` is only the height that counts as airborne."""
@@ -1866,7 +1868,9 @@ class SkybrushServer(DaemonApp):
                             continue
                         key = int(uav.id)
                         if key not in heights:
-                            print(f"[check_height] skipping UAV {key}: no takeoff height")
+                            print(
+                                f"[check_height] skipping UAV {key}: no takeoff height"
+                            )
                             continue
                         # i-th selected UAV -> i-th generated point (there is one
                         # point per selected UAV), not a fixed slot by id: with a
@@ -1885,41 +1889,8 @@ class SkybrushServer(DaemonApp):
                         )
                         await uav.driver._send_fly_to_target_signal_single(uav, coords)
                     await sleep(5)
-                    for i, id in enumerate(ids):
-                        uav = self.find_uav_by_id(id)
-                        if uav:
-                            await uav.driver._send_speed_correction(uav, speed)
                     break
                 await sleep(0.5)
-
-    async def send_guided_command(self, ids, speed, res):
-        while True:
-            from .socket.globalVariable import getReachHeight
-
-            reached_height = getReachHeight()
-            if reached_height:
-                print("Reached Height", reached_height)
-                for i, id in enumerate(ids):
-                    if i == 5:
-                        await sleep(5)
-                    from .socket.globalVariable import getAlts
-
-                    alts = getAlts()
-                    uav = self.find_uav_by_id(id)
-                    alt = alts[uav.id]
-                    coords = GPSCoordinate(lat=res[i][0], lon=res[i][1], ahl=alt)
-                    if uav:
-                        await uav.driver._send_fly_to_target_signal_single(uav, coords)
-                break
-            await sleep(0.5)
-        await sleep(5)
-        for i, id in enumerate(ids):
-            uav = self.find_uav_by_id(id)
-            if uav:
-                await uav.driver._send_speed_correction(uav, speed)
-        from .socket.globalVariable import changeReachHeight
-
-        changeReachHeight(False)
 
     async def dispatch_to_uavs(
         self, message: FlockwaveMessage, sender: Client
@@ -1978,12 +1949,10 @@ class SkybrushServer(DaemonApp):
                 log.error(f"X-UAV-TAKEOFF: unusable coords {point!r}")
                 raise
             log.warning(str(point))
-            speed = parameters.pop("speed")
             from .VTOL.new_left import generate_XY_Positions
 
             res = generate_XY_Positions(len(uav_ids), 100, 0, point)
             uav_ids = sorted(uav_ids, key=int)
-            print(uav_ids)
             log.warning(str(res))
             # protected=True: a fault in this per-sortie helper is logged and
             # swallowed instead of cancelling the application's main nursery.
@@ -1992,11 +1961,9 @@ class SkybrushServer(DaemonApp):
             self.run_in_background(
                 self.check_height,
                 uav_ids,
-                speed,
                 res,
                 protected=True,
             )
-            # self.run_in_background(self.send_guided_command,uav_ids,speed,res)
 
         # Sort the UAVs being targeted by drivers. If `transport` is a
         # TransportOptions object and it indicates that we should ignore the

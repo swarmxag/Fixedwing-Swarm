@@ -24,11 +24,17 @@ from medur_swarm.uav import connection as uav_connection
 from medur_swarm.uav import link_monitor
 
 sock2 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-server_address2 = ("", int(os.environ.get("SWARM_CMD_PORT", 12008)))  # receive from .....rx.py
+server_address2 = (
+    "",
+    int(os.environ.get("SWARM_CMD_PORT", 12008)),
+)  # receive from .....rx.py
 sock2.bind(server_address2)
 
 sock3 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-server_address3 = ("", int(os.environ.get("SWARM_CTL_PORT", 12002)))  # receive from .....rx.py
+server_address3 = (
+    "",
+    int(os.environ.get("SWARM_CTL_PORT", 12002)),
+)  # receive from .....rx.py
 sock3.bind(server_address3)
 
 # ---- node identity ---------------------------------------------------------
@@ -106,10 +112,14 @@ def _become_master():
 
         traceback.print_exc()
         print(
-            "[role] promotion FAILED, staying standby:", repr(e),
-            "| vehicles connected:", len(state.vehicles),
-            "| uav_home_pos:", len(state.uav_home_pos),
-            "| origin:", state.origin,
+            "[role] promotion FAILED, staying standby:",
+            repr(e),
+            "| vehicles connected:",
+            len(state.vehicles),
+            "| uav_home_pos:",
+            len(state.uav_home_pos),
+            "| origin:",
+            state.origin,
         )
     finally:
         _promoting = False

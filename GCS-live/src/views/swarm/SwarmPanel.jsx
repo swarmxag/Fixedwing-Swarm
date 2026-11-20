@@ -41,13 +41,10 @@ import {
   setMissionFromServer,
   getLoadMissionState,
 } from '~/features/uavs/details';
-import { addLayer, toggleLayerVisibility } from '~/features/map/layers';
 import { requestTerrainRange } from '~/utils/terrain';
 import { isUnsafeTerrainVisible } from '~/features/terrain-safety/selectors';
 import { setUnsafeTerrainVisible } from '~/features/terrain-safety/slice';
-import { getLayersInBottomFirstOrder } from '~/selectors/ordered';
 import { ConnectionState } from '~/model/enums';
-import { LayerType } from '~/model/layers';
 
 // const SwarmPanel = ({
 //   selectedUAVIds,
@@ -101,7 +98,6 @@ const SwarmPanel = ({
   connection,
   onOpen,
   loadMission,
-  uavTraceLayer,
   terrainVisible,
 }) => {
   useEffect(() => {
@@ -421,29 +417,17 @@ const SwarmPanel = ({
     }
   };
 
-  // "show Trajectory" toggles two independent things at once:
-  //  1. Visibility of the last downloaded search/split/navigate mission grid
-  //     (missionPoints / missionByUav). That data is never refetched here --
-  //     it's whatever a prior command left behind -- and hiding it must NOT
-  //     clear it: a UAV's mission stays valid and should reappear as-is the
-  //     next time this is pressed, until that UAV is actually given a new
-  //     command (mergeMissionForUavs/setMissionFromServer already replace
-  //     just that UAV's entry when that happens).
-  //  2. Visibility of the "UAV trace" map layer, which is the actual live
-  //     GPS trail (fed continuously from flock.uavsUpdated), creating it on
-  //     first use if it doesn't exist yet.
+  // "show Trajectory" toggles ONLY the visibility of the last downloaded
+  // search/split/navigate mission grid (missionPoints / missionByUav). That
+  // data is never refetched here -- it's whatever a prior command left
+  // behind -- and hiding it must NOT clear it: a UAV's mission stays valid
+  // and should reappear as-is the next time this is pressed, until that UAV
+  // is actually given a new command (mergeMissionForUavs/setMissionFromServer
+  // already replace just that UAV's entry when that happens).
+  // The live "UAV trace" map layer is NOT touched here: it has its own
+  // layer-visibility control in the Layers panel.
   const handleToggleTrajectory = () => {
-    const willShow = !loadMission;
-
     dispatch(DownloadMissionTrue());
-
-    if (uavTraceLayer) {
-      if (uavTraceLayer.visible !== willShow) {
-        dispatch(toggleLayerVisibility(uavTraceLayer.id));
-      }
-    } else if (willShow) {
-      dispatch(addLayer('Live trajectory', LayerType.UAV_TRACE));
-    }
   };
 
   // "different" is handled by the X-UAV-socket dispatch in app.py (which
@@ -929,9 +913,6 @@ export default connect(
     connection: getCurrentServerState(state).state,
     terrainVisible: isUnsafeTerrainVisible(state),
     loadMission: getLoadMissionState(state),
-    uavTraceLayer: getLayersInBottomFirstOrder(state).find(
-      (layer) => layer.type === LayerType.UAV_TRACE
-    ),
   }),
   // mapDispatchToProps
   (dispatch) => ({
