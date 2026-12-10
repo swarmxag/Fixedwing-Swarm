@@ -13,6 +13,7 @@ import localServerSaga from '~/features/local-server/saga';
 import measurementSaga from '~/features/measurement/saga';
 import serversSaga from '~/features/servers/saga';
 import showSaga from '~/features/show/saga';
+import swarmStatusSaga from '~/features/swarm-status/saga';
 import sessionSaga from '~/features/session/saga';
 import threeDViewSaga from '~/features/three-d/saga';
 import tourSaga from '~/features/tour/saga';
@@ -36,6 +37,7 @@ export default function* rootSaga() {
     onboardingSaga(),
     serversSaga(),
     showSaga(),
+    swarmStatusSaga(),
     threeDViewSaga(),
     uavManagementSaga(flock),
     uploadSaga(),

@@ -86,20 +86,48 @@ def parse_selected_uav_ids(raw_ids):
             return []
 
 
-def selected_swarm_indexes(selected_uav_ids):
+def selected_swarm_indexes(selected_uav_ids, airborne_only=True):
+    """Indexes of the selected UAVs (nothing selected: every UAV). With
+    airborne_only (mission commands) a UAV still on the ground or climbing is
+    left out, see uav/airborne.py; the ones kept may then be commanded.
+    Altitude changes pass airborne_only=False: the height table must also be
+    right for UAVs that take off later."""
     if not selected_uav_ids:
-        return list(range(len(state.pos_array)))
-    selected = {int(uav_id) for uav_id in selected_uav_ids}
-    indexes = [i for i, uav_id in enumerate(state.pos_array) if int(uav_id) in selected]
-    missing = selected.difference({int(uav_id) for uav_id in state.pos_array})
-    if missing:
+        indexes = list(range(len(state.pos_array)))
+    else:
+        selected = {int(uav_id) for uav_id in selected_uav_ids}
+        indexes = [
+            i for i, uav_id in enumerate(state.pos_array) if int(uav_id) in selected
+        ]
+        missing = selected.difference({int(uav_id) for uav_id in state.pos_array})
+        if missing:
+            print(
+                "[selected UAV] IDs not connected/in pos_array:",
+                sorted(missing),
+                "pos_array:",
+                state.pos_array,
+            )
+    if not airborne_only:
+        return indexes
+    from medur_swarm.uav import airborne
+
+    kept = [i for i in indexes if airborne.is_airborne(i)]
+    left_out = [int(state.pos_array[i]) for i in indexes if i not in kept]
+    if left_out:
         print(
-            "[selected UAV] IDs not connected/in pos_array:",
-            sorted(missing),
-            "pos_array:",
-            state.pos_array,
+            "[selected UAV] not airborne - not included:",
+            sorted(left_out),
         )
-    return indexes
+    if indexes and not kept:
+        from medur_swarm.boundary import NoAirborneUAV
+
+        raise NoAirborneUAV(
+            "no airborne UAV: UAV "
+            + ",".join(str(u) for u in sorted(left_out))
+            + " on the ground or below takeoff height"
+        )
+    airborne.admit(kept)
+    return kept
 
 
 def calculate_drones_needed(remaining_points, points_per_drone, total_drones):

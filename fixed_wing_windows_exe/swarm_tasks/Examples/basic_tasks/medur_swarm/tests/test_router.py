@@ -248,5 +248,111 @@ class RouterTests(unittest.TestCase):
         self.assertFalse(bad.send("stop"))
 
 
+def node_rows(*ids):
+    return [{"id": str(i), "ip": IPS[i]} for i in ids]
+
+
+class ConfigureTests(unittest.TestCase):
+    """Node table edited from the GCS: saved, applied live, never two swarms."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.n1, self.n2 = Node(1).start(), Node(2).start()
+        self.router, self.nodes_file = make_router(self.tmp)
+
+    def tearDown(self):
+        self.n1.stop()
+        self.n2.stop()
+
+    def saved(self):
+        with open(self.nodes_file) as f:
+            return json.load(f)
+
+    def promote(self, node):
+        self.assertTrue(self.router.set_master(node)["ok"])
+        self.assertTrue(
+            wait_for(lambda: (self.router.probe(node) or {}).get("role") == "master")
+        )
+
+    def test_fresh_laptop_without_file_is_single_mode(self):
+        router = link.Router(
+            nodes_file=os.path.join(self.tmp, "missing.json"),
+            state_file=os.path.join(self.tmp, "m.json"),
+            auto_replicate=False,
+        )
+        self.assertTrue(router.legacy)
+        self.assertEqual(router.status(probe=False)["config"]["mode"], "single")
+
+    def test_old_file_without_mode_is_onboard(self):
+        self.assertFalse(self.router.legacy)
+        self.assertEqual(self.router.mode, "onboard")
+
+    def test_switch_to_single_keeps_the_table_for_later(self):
+        res = self.router.configure("single", node_rows(1, 2))
+        self.assertTrue(res["ok"], res)
+        self.assertTrue(self.router.legacy)
+        self.assertEqual(self.router.master, link.LEGACY_NODE)
+        self.assertEqual(self.saved()["mode"], "single")
+        cfg = self.router.status(probe=False)["config"]
+        self.assertEqual([n["id"] for n in cfg["nodes"]], [1, 2])
+
+    def test_edit_applies_without_restart_and_routes(self):
+        self.assertTrue(self.router.configure("onboard", node_rows(1))["ok"])
+        self.assertEqual(sorted(self.router.nodes), [1])
+        self.promote(1)
+        self.assertTrue(self.router.send(GOAL))
+        self.assertEqual(self.n1.got(), [GOAL.encode()])
+        # same result as a restart with the saved file
+        again = link.Router(
+            nodes_file=self.nodes_file,
+            state_file=os.path.join(self.tmp, "master.json"),
+            auto_replicate=False,
+        )
+        self.assertEqual((sorted(again.nodes), again.master), ([1], 1))
+
+    def test_invalid_table_changes_nothing(self):
+        before = self.saved()
+        res = self.router.configure("onboard", [{"id": "1", "ip": "10.0.0.1"}, {"id": "2", "ip": "10.0.0.1"}])
+        self.assertEqual(res["reason"], "invalid")
+        self.assertIn("duplicate ip", res["detail"])
+        res = self.router.configure("onboard", [{"id": "1", "ip": "1.2.3.4"}, {"id": "1", "ip": "1.2.3.5"}])
+        self.assertIn("listed twice", res["detail"])
+        res = self.router.configure("onboard", [])
+        self.assertIn("no nodes", res["detail"])
+        self.assertEqual(self.saved(), before)
+        self.assertEqual(sorted(self.router.nodes), [1, 2])
+
+    def test_no_switch_to_single_while_an_onboard_master_flies(self):
+        self.promote(1)
+        res = self.router.configure("single", node_rows(1, 2))
+        self.assertEqual(res, {"ok": False, "reason": "onboard_master_running:1"})
+        self.assertFalse(self.router.legacy)
+        self.assertEqual(self.router.master, 1)
+
+    def test_table_change_while_status_is_probing(self):
+        # Seen live: save 2 nodes -> 1 node while the GCS poll was probing
+        # gave KeyError: 2 in status(). The poll must finish on its snapshot.
+        real = self.router.probe
+
+        def probe(node, **kw):
+            if node == 1 and 2 in self.router.nodes:
+                self.assertTrue(self.router.configure("onboard", node_rows(1))["ok"])
+            return real(node, **kw)
+
+        self.router.probe = probe
+        st = self.router.status()
+        self.assertEqual([n["id"] for n in st["nodes"]], [1, 2])  # the snapshot it started with
+        self.assertEqual([n["id"] for n in self.router.status()["nodes"]], [1])
+        self.assertEqual(self.router.send_all("origin,12.5,77.5"), {1: True})
+
+    def test_epoch_never_goes_backwards_across_mode_switches(self):
+        self.promote(1)
+        self.n1.stop()  # master gone: switching to single is allowed
+        self.assertTrue(self.router.configure("single", node_rows(1, 2))["ok"])
+        self.n1.start()
+        self.assertTrue(self.router.configure("onboard", node_rows(1, 2))["ok"])
+        self.assertEqual((self.router.master, self.router.epoch), (1, 1))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

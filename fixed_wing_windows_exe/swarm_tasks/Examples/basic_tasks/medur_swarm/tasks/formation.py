@@ -16,6 +16,7 @@ from swarm_tasks.tasks import area_coverage as cvg
 
 from medur_swarm import config, state
 from medur_swarm.utils import generate_points
+from medur_swarm.uav import airborne
 from medur_swarm.uav.guidance import (
     _drive_vehicle_towards,
     advance_bot_with_uav_pacing,
@@ -209,7 +210,8 @@ def run_loiter_point_command(data):
                                         float(base_lon),
                                         state.different_height[i],
                                     )
-                                state.vehicles[i].simple_goto(point1)
+                                if airborne.may_command(i):  # see uav/airborne.py
+                                    state.vehicles[i].simple_goto(point1)
                             if step == 100:
                                 if state.same_alt_flag:
                                     point1 = LocationGlobalRelative(
@@ -223,7 +225,8 @@ def run_loiter_point_command(data):
                                         float(base_lon),
                                         state.different_height[i],
                                     )
-                                state.vehicles[i].simple_goto(point1)
+                                if airborne.may_command(i):  # see uav/airborne.py
+                                    state.vehicles[i].simple_goto(point1)
                             if step != 100:
                                 current_altitude = state.vehicles[
                                     i

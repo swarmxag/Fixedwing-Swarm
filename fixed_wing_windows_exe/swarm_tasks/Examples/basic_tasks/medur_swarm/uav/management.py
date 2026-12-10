@@ -6,7 +6,7 @@ import locatePosition
 from dronekit import connect, LocationGlobalRelative
 
 from medur_swarm import config, state
-from medur_swarm.uav import link_monitor, topology
+from medur_swarm.uav import airborne, link_monitor, topology
 from medur_swarm.uav.connection import connection_string_for_sysid
 from medur_swarm.uav.telemetry import _resync_bot_position
 
@@ -360,7 +360,8 @@ def remove_vehicle():
                     point1 = LocationGlobalRelative(lat, lon, state.same_height)
                 else:
                     point1 = LocationGlobalRelative(lat, lon, state.different_height[i])
-                state.vehicles[i].simple_goto(point1)
+                if airborne.may_command(i):  # see uav/airborne.py
+                    state.vehicles[i].simple_goto(point1)
                 alt = [0] * state.num_bots
                 alt_count = [0] * state.num_bots
                 for i, vehicle in enumerate(state.vehicles):

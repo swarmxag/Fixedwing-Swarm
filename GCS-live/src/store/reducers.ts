@@ -62,6 +62,7 @@ import weatherReducer from '~/features/weather/slice';
 import workbenchReducer from '~/features/workbench/slice';
 import targetCNFReducer from '~/features/target/slice';
 import SocketSwarmReducer from '~/features/swarm/slice';
+import swarmStatusReducer from '~/features/swarm-status/slice';
 import AltitudeSettings from '~/features/altitudeSettings/slice';
 import Imagery from '~/features/Imagery/slice';
 /**
@@ -129,6 +130,7 @@ const reducer = combineReducers({
   weather: weatherReducer,
   workbench: workbenchReducer,
   socket: SocketSwarmReducer,
+  swarmStatus: swarmStatusReducer,
   targetCNF: targetCNFReducer,
   altitudeSettings: AltitudeSettings,
   imagery: Imagery,

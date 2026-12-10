@@ -541,7 +541,12 @@ def _autogoal_radius_change(data):
     signed_radius = float(parts[1])  # negative = anticlockwise
     new_radius = abs(signed_radius)
     ids = parse_selected_uav_ids(parts[2] if len(parts) > 2 else None)
-    changed_indexes = selected_swarm_indexes(ids) if ids else None
+    # Not airborne-filtered: this only maps ids to indexes, and an empty
+    # result would mean "every UAV" to regenerate_autogoal. Only UAVs already
+    # on the layout (all airborne) are re-spaced anyway.
+    changed_indexes = (
+        selected_swarm_indexes(ids, airborne_only=False) if ids else None
+    )
     if changed_indexes:
         # Common-goal rings: never write the old radius back (see runner).
         apply_loiter_radius_change(changed_indexes, signed_radius)

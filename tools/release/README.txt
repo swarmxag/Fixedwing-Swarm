@@ -78,21 +78,30 @@ To stop: close the GCS screen, the server window and any swarm window.
 -------------------------------------------------------------------------------
 
 The swarm program sends the flight commands for swarm operations (goal,
-search, split, ...). It can run in one of two ways. The server decides which,
-at start-up, from ONE file:
+search, split, ...). It can run in one of two ways:
+
+  * ONE-LAPTOP MODE        the swarm runs on this laptop (default on a
+                           fresh install)
+  * ONBOARD-COMPUTER MODE  the swarm runs on the UAVs' onboard computers
+
+Choose the mode in the GCS: swarm panel -> "Swarm computers..." button.
+Pick the mode, enter each UAV number and the IP of its onboard computer
+("+ Add UAV" fills in the next number and IP), press Save. It takes effect
+at once; no restart and no file to edit. The GCS saves it in
 
         Documents\swarm_env\swarm_nodes.json
 
-  * File does NOT exist  ->  ONE-LAPTOP MODE
-  * File exists          ->  ONBOARD-COMPUTER MODE (decentralised)
+(no file = one-laptop mode). The IP list is kept when you switch to
+one-laptop mode, so switching back needs no retyping.
 
-Changed or created this file? Close and restart the software; the server only
-reads it at start-up.
+For safety the GCS refuses to switch while the other mode's swarm is still
+running: close the medur_fixed_wing window before switching to onboard
+computers, and close the master node's swarm program before switching to
+one laptop.
 
 A) ONE-LAPTOP MODE  (simplest; use this for simulation and bench tests)
 -----------------------------------------------------------------------
-  - Make sure Documents\swarm_env\swarm_nodes.json does NOT exist
-    (rename it, e.g. to swarm_nodes.json.off).
+  - "Swarm computers..." -> "Single laptop" -> Save.
   - Keep "role": "gcs" in xag_swarm_settings.json.
   - The swarm program starts by itself when you press SET ORIGIN.
     A new window "medur_fixed_wing" opens.
@@ -101,17 +110,8 @@ A) ONE-LAPTOP MODE  (simplest; use this for simulation and bench tests)
 B) ONBOARD-COMPUTER MODE  (swarm runs on the UAVs' onboard computers)
 ---------------------------------------------------------------------
   On the GCS laptop:
-    1. Copy swarm_nodes.example.json from the install folder to
-       Documents\swarm_env\swarm_nodes.json and list every onboard
-       computer:
-           {
-             "cmd_port": 12008,
-             "ctl_port": 12002,
-             "nodes": {
-               "1": { "ip": "192.168.6.101" },
-               "2": { "ip": "192.168.6.102" }
-             }
-           }
+    1. Swarm panel -> "Swarm computers..." -> "Onboard computers", list
+       every onboard computer (UAV 1 = 192.168.6.101, UAV 2 = ...), Save.
        The number is the UAV number; every IP must be different.
     2. Keep "role": "gcs" in xag_swarm_settings.json.
 
@@ -134,8 +134,8 @@ B) ONBOARD-COMPUTER MODE  (swarm runs on the UAVs' onboard computers)
 
   Using the GCS laptop itself as node 1 (testing with one laptop)
   ----------------------------------------------------------------
-  The GCS does NOT start a swarm in this mode. Put this laptop's own IP in
-  swarm_nodes.json as node 1, start the software normally (role "gcs"),
+  The GCS does NOT start a swarm in this mode. Enter this laptop's own IP
+  as UAV 1 under "Swarm computers...", start the software normally (role "gcs"),
   then start node 1 yourself in a Command Prompt window:
 
         cd /d "C:\Xag FixedWing Swarm\swarm_server"
@@ -211,8 +211,8 @@ A) xag_swarm_settings.json   (Start menu -> "Edit settings")
    run_as_admin          false. Set true only if told to.
 
 B) Documents\swarm_env\swarm_nodes.json
-   The onboard computers and their IPs (section 4B). This is where the
-   master / node IPs are set.
+   The mode and the onboard computers' IPs (section 4). Edit it from the
+   GCS ("Swarm computers..."), not by hand.
 
 C) C:\Xag FixedWing Swarm\server\etc\conf\skybrush-outdoor.jsonc
    Server settings: MAVLink port (UDP 14550), map cache, terrain folder,
@@ -252,9 +252,10 @@ Problem: GCS screen opens but shows no UAVs.
   -> Real UAVs: check the telemetry radio / network sends to this laptop.
 
 Problem: Swarm commands are refused, or "no master selected".
-  -> You are in onboard-computer mode (swarm_nodes.json exists).
+  -> You are in onboard-computer mode.
      Start the node(s), press SET ORIGIN, then promote a master (4B).
-     For a one-laptop test, rename swarm_nodes.json and restart (4A).
+     For a one-laptop test, switch to "Single laptop" under
+     "Swarm computers..." (4A).
 
 Problem: "Master UAV n is NOT responding (... missed heartbeats)".
   -> The swarm program of node n is not running or cannot be reached.
@@ -269,8 +270,8 @@ Problem: Promotion refused with a reason:
                                      or SWARM_NODE_ID=<n> before starting)
 
 Problem: SET ORIGIN pressed but no swarm window opens.
-  -> One-laptop mode only starts the swarm when swarm_nodes.json does NOT
-     exist. If it exists you are in onboard-computer mode (section 4B).
+  -> One-laptop mode only starts the swarm in "Single laptop" mode. In
+     onboard-computer mode the swarm runs on the nodes (section 4B).
   -> A swarm program is already running (check the taskbar); only one may run.
 
 Problem: Changed the loiter radius, but the UAVs keep the old circle.
@@ -279,7 +280,7 @@ Problem: Changed the loiter radius, but the UAVs keep the old circle.
 
 Problem: "invalid node table" in the server window.
   -> swarm_nodes.json has an error (bad or duplicate IP, missing "nodes").
-     Fix it and restart the software.
+     Fix it under "Swarm computers..." and press Save.
 
 When asking for help, send:
   - the version (VERSION.txt in the install folder),

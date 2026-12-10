@@ -14,7 +14,7 @@ from medur_swarm import config, state
 from medur_swarm.uav.guidance import advance_bot_with_uav_pacing, pursuit_target_with_avoidance
 from medur_swarm.uav.management import remove_vehicle
 from medur_swarm.communication.dispatch import apply_pending_topology_command
-from medur_swarm.uav import topology
+from medur_swarm.uav import airborne, topology
 
 
 def _drive_home_leg(i, b, goal):
@@ -23,7 +23,7 @@ def _drive_home_leg(i, b, goal):
     other real UAVs' separation, at the commanded altitude every other
     command flies (same_alt_flag / different_height)."""
     advance_bot_with_uav_pacing(i, b, goal, label="home")
-    if state.master_flag and i < len(state.vehicles):
+    if state.master_flag and i < len(state.vehicles) and airborne.may_command(i):
         target = pursuit_target_with_avoidance(i, b)
         position = target if target is not None else (b.x, b.y)
         current_position = (position[0] * 2, position[1] * 2)

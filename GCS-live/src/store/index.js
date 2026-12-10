@@ -64,6 +64,8 @@ const persistConfig = {
     'servers',
     'session',
     'snackbar',
+    // live answer of the swarm computers; never restore a stale one
+    'swarmStatus',
     // unsafe terrain areas come live from the server; never restore stale ones
     'terrainSafety',
     'uavs',

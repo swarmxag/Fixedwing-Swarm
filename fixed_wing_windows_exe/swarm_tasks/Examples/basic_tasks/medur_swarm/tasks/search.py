@@ -31,7 +31,7 @@ from medur_swarm.uav.guidance import (
     signed_uav_lead,
     uav_reached_waypoint,
 )
-from medur_swarm.uav import link_monitor
+from medur_swarm.uav import airborne, link_monitor
 from medur_swarm.uav.telemetry import live_gps_plot_points
 from medur_swarm.uav.management import remove_vehicle
 from medur_swarm.tasks.runner import (
@@ -563,7 +563,7 @@ def run_search_command(data):
                 tx += avoid_x
                 ty += avoid_y
                 state.uav_lookahead_points[i] = (tx, ty)
-            if state.master_flag:
+            if state.master_flag and airborne.may_command(i):
                 lat, lon = locatePosition.cartToGeo(
                     state.origin, config.END_DISTANCE, [tx * 2, ty * 2]
                 )

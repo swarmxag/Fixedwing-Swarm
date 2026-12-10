@@ -19,7 +19,7 @@ from swarm_tasks.simulation import visualizer as viz
 import swarm_tasks
 
 from medur_swarm import boundary, config, state
-from medur_swarm.uav import link_monitor
+from medur_swarm.uav import airborne, link_monitor
 from medur_swarm.uav.management import remove_vehicle
 from medur_swarm.utils import (
     allocate_drones,
@@ -551,7 +551,8 @@ def _run_split_movement(selected_uav_ids, plan_backup=None):
                     point1 = LocationGlobalRelative(lat, lon, state.same_height)
                 else:
                     point1 = LocationGlobalRelative(lat, lon, state.different_height[i])
-                state.vehicles[i].simple_goto(point1)
+                if airborne.may_command(i):  # see uav/airborne.py
+                    state.vehicles[i].simple_goto(point1)
 
         state.s.time_elapsed += 1
         if state.master_flag and gui is not None:

@@ -22,15 +22,18 @@ from swarm_tasks.simulation import visualizer as viz
 import swarm_tasks
 
 from medur_swarm import config, state
-from medur_swarm.boundary import FenceViolation
+from medur_swarm.boundary import FenceViolation, NoAirborneUAV
 from medur_swarm.utils import read_origin
 from medur_swarm.communication import lifecycle, replica, sockets
 from medur_swarm.communication.dispatch import MissionPreempted
 from medur_swarm.uav import connection as uav_connection
 from medur_swarm.uav import distance_log
 from medur_swarm.uav import management as uav_management
-from medur_swarm.uav import topology
-from medur_swarm.uav.telemetry import sync_swarm_with_telemetry
+from medur_swarm.uav import airborne, topology
+from medur_swarm.uav.telemetry import (
+    sync_idle_bots_with_telemetry,
+    sync_swarm_with_telemetry,
+)
 from medur_swarm.tasks import (
     admin,
     altitude,
@@ -132,6 +135,9 @@ def _dispatch_one(data):
         runner.clear_all_active_tasks()
         return True
     sync_swarm_with_telemetry()
+    # Which UAVs this command may fly: a UAV on the ground or still climbing
+    # is left out (uav/airborne.py).
+    airborne.note_command_start()
 
     if replica.run_resume_command(data):  # operator-confirmed recovery only
         return True
@@ -205,6 +211,9 @@ def run():
                 _next_data, _next_address, _next_seq = None, None, None
             else:
                 while sockets.pending_command.seq <= state.last_seq:
+                    # No foreground mission runs while waiting here, so this
+                    # thread owns every bot without a background task.
+                    sync_idle_bots_with_telemetry()
                     time.sleep(0.01)
                 data = sockets.pending_command.data
                 address = sockets.pending_command.address
@@ -235,7 +244,9 @@ def run():
             # failure (e.g. an index mismatch after a bot removal) looked like
             # the swarm just stopped for no reason. Log it so the real cause is
             # visible instead of only the flags being reset.
-            if isinstance(e, FenceViolation):
+            if isinstance(e, NoAirborneUAV):
+                print("[airborne] command refused:", e)
+            elif isinstance(e, FenceViolation):
                 # Refused before anything was assigned: one line, no traceback.
                 print("[fence] command refused, outside the geofence:", e)
             else:

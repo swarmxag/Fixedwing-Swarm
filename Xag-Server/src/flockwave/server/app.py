@@ -1262,6 +1262,19 @@ class SkybrushServer(DaemonApp):
 
             result = await trio.to_thread.run_sync(ROUTER.status)
 
+        if msg == "swarm_nodes":
+            # GCS node table editor: single-laptop / onboard-computer mode and
+            # the UAV number -> onboard computer IP list. Saved to the node
+            # table file and applied at once (no restart). The master is not
+            # chosen here: that stays an operator action in the swarm panel.
+            import trio
+
+            mode = parameters.get("mode")
+            nodes = parameters.get("nodes") or []
+            result = await trio.to_thread.run_sync(
+                lambda: SWARM_ROUTER.configure(mode, nodes)
+            )
+
         if msg == "coverage":
             result = get_coverage_time()
 
@@ -1900,6 +1913,24 @@ class SkybrushServer(DaemonApp):
         global outer_boundary
         return outer_boundary
 
+    async def push_takeoff_heights(self, heights):
+        """Sends {UAV id: takeoff height} of this takeoff to every swarm node
+        (master and standbys, so a new master knows them too)."""
+        import json
+
+        import trio
+
+        payload = "takeoff_heights," + json.dumps(
+            {str(uav_id): height for uav_id, height in heights.items()}
+        )
+        results = await trio.to_thread.run_sync(SWARM_ROUTER.send_all, payload)
+        failed = {node: why for node, why in results.items() if why is not True}
+        if failed or not results:
+            log.warning(
+                f"Takeoff heights not delivered to swarm node(s) {failed or 'none'}: "
+                "UAVs of this takeoff take swarm commands only once in GUIDED"
+            )
+
     async def check_height(self, ids, res):
         """Once airborne, sends each UAV to its first guided point at
         takeoff_alt + slot * alt_diff, both entered by the operator at takeoff.
@@ -1993,7 +2024,14 @@ class SkybrushServer(DaemonApp):
             update_Takeoff_Alt(alt)
             from .socket.globalVariable import generate_heights
 
-            generate_heights(alt, uav_ids, alt_diff)
+            takeoff_heights = generate_heights(alt, uav_ids, alt_diff)
+            # Every swarm computer learns each UAV's takeoff height: a UAV is
+            # included in swarm commands only once it is there (or in GUIDED),
+            # so one still climbing never inherits another UAV's goal.
+            # In the background: a slow swarm link must not delay the takeoff.
+            self.run_in_background(
+                self.push_takeoff_heights, dict(takeoff_heights), protected=True
+            )
 
             # Terrain safety: Takeoff only flies. The safety altitude comes from
             # the GCS "Calculate" button (X-TERRAIN-CALC-REQ, ext/terrain.py)

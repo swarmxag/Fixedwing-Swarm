@@ -77,6 +77,27 @@ def sync_swarm_with_telemetry():
             _resync_bot_position(i, force=True)
 
 
+def sync_idle_bots_with_telemetry():
+    """Keep every idle bot on its UAV's live GPS, at most every
+    GPS_RESYNC_INTERVAL seconds per bot.
+
+    A UAV can move without any swarm command: after takeoff the server sends
+    it to its first guided point and it circles there. Its bot used to stay at
+    home until the next command, so the display was wrong and the other bots'
+    avoidance steered around an empty home position instead of the real
+    aircraft. Only called from main.py while it waits for a command (no
+    foreground mission then); bots with a background task are skipped, the
+    task runner owns and resyncs those."""
+    if state.origin is None or state.s is None:
+        return
+    with state.active_goal_tasks_lock:
+        busy = set(state.active_goal_tasks.keys())
+    count = min(len(state.vehicles), len(state.s.swarm), len(state.robots))
+    for i in range(count):
+        if i not in busy:
+            _resync_bot_position(i)
+
+
 def live_gps_plot_points():
     """Read every vehicle's current GPS fix, fresh, purely for plotting.
 

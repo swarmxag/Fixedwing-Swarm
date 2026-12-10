@@ -16,6 +16,7 @@ import BatteryIndicator from '~/components/BatteryIndicator';
 import ColoredLight from '~/components/ColoredLight';
 import StatusPill from '~/components/StatusPill';
 import { FlightTimeLabel } from '~/features/flight-time/FlightTimeLabel';
+import { LoiterRadiusLabel } from '~/features/swarm-status/LoiterRadiusLabel';
 import { getBatteryFormatter } from '~/features/settings/selectors';
 import {
   createSingleUAVStatusSummarySelector,
@@ -182,7 +183,8 @@ const DroneStatusLine = ({
           <StatusText status={headingDeviationToStatus(headingDeviation)}>
             {padStart(!isNil(heading) ? Math.round(heading) + '°' : '', 5)}
           </StatusText>{' '}
-          <FlightTimeLabel uavId={id} />
+          <FlightTimeLabel uavId={id} />{' '}
+          <LoiterRadiusLabel uavId={id} />
           <span className={classes.debugString}>
             {debugString ? ' ' + debugString : ''}
           </span>

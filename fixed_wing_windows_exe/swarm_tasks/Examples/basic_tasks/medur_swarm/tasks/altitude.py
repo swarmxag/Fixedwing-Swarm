@@ -37,7 +37,8 @@ def apply_different_heights(decoded_index):
     step = int(parts[2])
     selected_uav_raw = parts[3] if len(parts) > 3 else None
     selected_uav_ids = parse_selected_uav_ids(selected_uav_raw)
-    selected_indexes = selected_swarm_indexes(selected_uav_ids)
+    # Not airborne-filtered: a UAV still on the ground must get its height too.
+    selected_indexes = selected_swarm_indexes(selected_uav_ids, airborne_only=False)
 
     state.same_alt_flag = False
     state.different_step = step  # a re-added UAV is layered with this step

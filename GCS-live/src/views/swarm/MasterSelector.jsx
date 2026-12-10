@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import React, { useCallback, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   Box,
   Button,
@@ -14,8 +14,11 @@ import messageHub from '~/message-hub';
 import { showError } from '~/features/snackbar/actions';
 import { showNotification } from '~/features/snackbar/slice';
 import { MessageSemantics } from '~/features/snackbar/types';
+import { fetchSwarmStatus } from '~/features/swarm-status/saga';
+import { getSwarmStatus } from '~/features/swarm-status/selectors';
+import { setSwarmStatus } from '~/features/swarm-status/slice';
 
-const POLL_MS = 3000;
+import NodeTableDialog from './NodeTableDialog';
 
 const REASONS = {
   not_registered: 'This UAV has no registered onboard computer',
@@ -27,7 +30,7 @@ const REASONS = {
   no_geofence:
     'It has not received a geofence since it started — press Set Origin first',
   legacy_mode_single_computer:
-    'No node table configured (single-computer mode)',
+    'Single-laptop mode — switch to onboard computers under "Swarm computers…"',
 };
 
 const send = (message, extra = {}) =>
@@ -45,26 +48,23 @@ const send = (message, extra = {}) =>
  */
 const MasterSelector = () => {
   const dispatch = useDispatch();
-  const [status, setStatus] = useState(null);
+  // Polled for every component by features/swarm-status/saga.js.
+  const status = useSelector(getSwarmStatus);
   const [pending, setPending] = useState(null); // { node, check }
   const [busy, setBusy] = useState(false);
+  const [editingNodes, setEditingNodes] = useState(false);
 
+  // Immediate refresh after a master change, without waiting for the poll.
   const refresh = useCallback(async () => {
     try {
-      const res = await send('swarm_status');
-      if (res?.body?.message && typeof res.body.message === 'object') {
-        setStatus(res.body.message);
+      const fresh = await fetchSwarmStatus();
+      if (fresh) {
+        dispatch(setSwarmStatus(fresh));
       }
     } catch (e) {
-      setStatus(null);
+      dispatch(setSwarmStatus(null));
     }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-    const timer = setInterval(refresh, POLL_MS);
-    return () => clearInterval(timer);
-  }, [refresh]);
+  }, [dispatch]);
 
   const askToPromote = async (node) => {
     try {
@@ -107,9 +107,31 @@ const MasterSelector = () => {
   if (!status) {
     return null;
   }
+
+  const nodeTable = (
+    <>
+      <Button
+        size='small'
+        style={{ marginLeft: 8 }}
+        onClick={() => setEditingNodes(true)}
+      >
+        Swarm computers…
+      </Button>
+      <NodeTableDialog
+        open={editingNodes}
+        config={status.config}
+        onClose={() => setEditingNodes(false)}
+        onSaved={refresh}
+      />
+    </>
+  );
+
   if (status.load_error) {
     return (
-      <Typography color='error'>Swarm node table: {status.load_error}</Typography>
+      <Typography color='error'>
+        Swarm node table: {status.load_error}
+        {nodeTable}
+      </Typography>
     );
   }
   if (status.legacy) {
@@ -119,12 +141,13 @@ const MasterSelector = () => {
     const uavCount = legacyNode?.status?.uavs;
     return (
       <Typography variant='caption'>
-        Swarm: single-computer mode (no node table)
+        Swarm: single-laptop mode
         {legacyNode && !legacyNode.reachable
           ? ' · swarm program not responding'
           : uavCount != null
           ? ` · ${uavCount} UAV${uavCount === 1 ? '' : 's'} connected`
           : ''}
+        {nodeTable}
       </Typography>
     );
   }
@@ -170,6 +193,7 @@ const MasterSelector = () => {
         {status.pending_demotions?.length
           ? ` — waiting to demote UAV ${status.pending_demotions.join(', ')}`
           : ''}
+        {nodeTable}
       </Typography>
       {status.master_health?.lost && (
         <Typography color='error' style={{ fontWeight: 600 }}>

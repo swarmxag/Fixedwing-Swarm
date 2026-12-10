@@ -91,8 +91,19 @@ SLEEP_TIMES = {
 
 # --- GPS resync ---------------------------------------------------------
 
-# Seconds between real-GPS corrections per bot.
+# Seconds between real-GPS corrections per bot. Also how often an idle bot is
+# moved to its UAV's GPS while no command is running (main.py), so a UAV that
+# took off and circles its first guided point is not shown, or avoided, at home.
 GPS_RESYNC_INTERVAL = 2.0
+
+# --- Which UAVs take mission commands (uav/airborne.py) ---------------------
+#
+# A UAV is included in a mission command only if it is armed AND either in
+# GUIDED or at/above its own takeoff height (sent by the server at takeoff)
+# minus this tolerance. A UAV still on the ground or climbing is left out, so
+# after it takes off it goes to its first guided point and waits for its own
+# command instead of flying a goal given to the others earlier.
+TAKEOFF_REACHED_TOLERANCE_M = 5.0
 
 # --- Virtual-leader pacing (see uav/guidance.py for the rationale) ---------
 

@@ -70,7 +70,8 @@ def check_for_new_command(started_seq):
             except FenceViolation as e:
                 # Refused, not run: consume it so it neither interrupts the
                 # running mission nor gets retried by the foreground handler.
-                print("[fence] command refused:", e)
+                print("[airborne]" if e.__class__.__name__ == "NoAirborneUAV" else "[fence]",
+                      "command refused:", e)
                 state.handled_concurrent_command_seq = concurrent_seq
                 state.last_seq = concurrent_seq
                 lifecycle.concurrent_refused(concurrent_seq, str(e))

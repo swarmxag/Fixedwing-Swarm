@@ -18,6 +18,7 @@ from swarm_tasks.tasks import area_coverage as cvg
 
 from medur_swarm import config, state
 from medur_swarm.utils import read_specific_line
+from medur_swarm.uav import airborne
 from medur_swarm.uav.telemetry import (
     live_gps_plot_points,
     print_sim_vs_real_latlon_with_bot,
@@ -714,7 +715,9 @@ def uav_reached_waypoint(
 
 
 def _drive_vehicle_towards(i, b, guidance_position=None):
-    if state.master_flag and i < len(state.vehicles):
+    # Not airborne when this command was given (or disarmed since): send it
+    # nothing -- see uav/airborne.py.
+    if state.master_flag and i < len(state.vehicles) and airborne.may_command(i):
         position = guidance_position
         if position is None:
             # No pursuit target this tick (telemetry hiccup -- lat/lon None or

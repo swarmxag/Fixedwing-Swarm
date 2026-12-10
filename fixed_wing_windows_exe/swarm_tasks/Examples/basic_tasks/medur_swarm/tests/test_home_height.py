@@ -30,6 +30,7 @@ TARGET = (10.0, 20.0)
 class FakeVehicle:
     def __init__(self):
         self.commanded = None
+        self.armed = True  # airborne: may be commanded (uav/airborne.py)
 
     def simple_goto(self, point):
         self.commanded = point
@@ -40,6 +41,7 @@ class HomeHeight(unittest.TestCase):
         self.saved = (
             state.master_flag, state.vehicles, state.origin, state.same_alt_flag,
             state.same_height, list(state.different_height),
+            state.pos_array, set(state.command_uavs),
         )
         self.paced = []
         self.saved_helpers = (
@@ -52,13 +54,15 @@ class HomeHeight(unittest.TestCase):
         state.master_flag = True
         state.origin = (26.0, 70.0)
         state.vehicles = [FakeVehicle(), FakeVehicle(), FakeVehicle()]
+        state.pos_array = [1, 2, 3]
+        state.command_uavs = {1, 2, 3}  # airborne when the command was given
         state.same_alt_flag = False
         state.different_height[:3] = [100, 110, 120]
 
     def tearDown(self):
         (
             state.master_flag, state.vehicles, state.origin, state.same_alt_flag,
-            state.same_height, heights,
+            state.same_height, heights, state.pos_array, state.command_uavs,
         ) = self.saved
         state.different_height[:] = heights
         (

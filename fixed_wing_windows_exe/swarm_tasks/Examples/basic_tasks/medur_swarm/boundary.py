@@ -34,6 +34,12 @@ class FenceViolation(ValueError):
     """A goal or path point lies outside the drawn fence."""
 
 
+class NoAirborneUAV(FenceViolation):
+    """None of the UAVs a mission command is for is airborne (uav/airborne.py).
+    A FenceViolation so both dispatch paths refuse it the same clean way:
+    nothing assigned, the reason in the command status, no traceback."""
+
+
 def _fence():
     sim = getattr(state, "s", None)
     return getattr(getattr(sim, "env", None), "fence", None)

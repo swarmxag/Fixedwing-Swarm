@@ -58,6 +58,7 @@ _STANDBY_ALLOWED = (
     b"home_pos",
     b"uav_home_pos",
     b"master-",
+    b"takeoff_heights",
 )
 
 
@@ -194,6 +195,7 @@ def _status():
         "active_tasks": len(getattr(state, "active_goal_tasks", {})),
         "fence_ready": bool(state.fence_ready),
         "links": link_monitor.link_states(),  # {sys_id: "lost 14s"}; empty = all ok
+        "loiter_radius": _loiter_radii(),  # {sys_id: signed metres or None}
     }
 
 
@@ -337,6 +339,43 @@ def _apply_now_if_starting(entry):
     return applied
 
 
+def _apply_takeoff_heights(entry):
+    """The server's takeoff heights are not a mission: applied here, on the
+    socket thread, so they never queue behind or interrupt a running command.
+    Returns True if the entry was that message."""
+    if not entry.payload.startswith(b"takeoff_heights,"):
+        return False
+    from medur_swarm.uav import airborne
+
+    try:
+        airborne.apply_takeoff_heights(entry.payload)
+    except (ValueError, TypeError, UnicodeDecodeError, AttributeError) as e:
+        print("[airborne] unusable takeoff heights:", entry.payload[:80], repr(e))
+        _event(entry, "failed", repr(e)[:120])
+        return True
+    _event(entry, "completed", "takeoff_heights")
+    return True
+
+
+def _loiter_radii():
+    """sys_id -> signed WP_LOITER_RAD (negative = anticlockwise) as the FC last
+    reported it to dronekit; None if not read yet. Read from dronekit's copy of
+    the FC parameters without waiting, so this reply is never delayed by a
+    parameter download, and no request is sent to the UAVs."""
+    if not state.master_flag:
+        return {}
+    radii = {}
+    for i, vehicle in enumerate(list(state.vehicles)):
+        if i >= len(state.pos_array):
+            break
+        try:
+            value = vehicle.parameters.get("WP_LOITER_RAD", wait_ready=False)
+            radii[str(state.pos_array[i])] = None if value is None else float(value)
+        except Exception:
+            radii[str(state.pos_array[i])] = None
+    return radii
+
+
 def _supersede_key(payload):
     """Pending commands that carry the same key replace each other: only the
     latest goal / auto-goal plan / radius for the same UAV set is worth
@@ -375,6 +414,8 @@ def _command_listener():
         entry = _Entry(got.payload, got.address, got.sid, got.seq)
         # The ACK already told the sender; this is the swarm-side indication.
         lifecycle.log(entry.payload, entry.sid, "received")
+        if _apply_takeoff_heights(entry):
+            continue
         if _apply_now_if_starting(entry):
             continue
         if entry.payload == b"stop":

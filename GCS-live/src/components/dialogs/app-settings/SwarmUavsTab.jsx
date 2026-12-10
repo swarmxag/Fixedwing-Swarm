@@ -23,6 +23,19 @@ import {closeAppSettingsDialog} from "~/features/settings/actions";
 const SwarmUavsTab = ({dispatch,speed,radius,direction,selectedIds,onClose}) => {
 
   const OnSubmit = async (msg) => {
+    // The server writes WP_LOITER_RAD only to the selected UAVs; with none
+    // selected nothing changes, yet it still answers "Sent". Say so instead
+    // and keep the dialog open.
+    if (msg === 'rad' && !(selectedIds?.length > 0)) {
+      dispatch(
+        showNotification({
+          message: 'Select the UAV(s) first, then change the loiter radius',
+          semantics: MessageSemantics.WARNING,
+        })
+      );
+      return;
+    }
+
     try {
       const res = await messageHub.sendMessage({
         type: 'X-SETTINGS',

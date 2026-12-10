@@ -237,6 +237,11 @@ last_seq = 0
 # --- GPS resync bookkeeping (uav/telemetry.py) ------------------------------
 
 last_gps_resync = {}  # bot index -> monotonic time.time() of last correction
+
+# --- Which UAVs take mission commands (uav/airborne.py) ---------------------
+
+takeoff_heights = {}  # sys_id -> takeoff height (m) from the server, merged per UAV
+command_uavs = set()  # sys_ids airborne when the current command was given
 last_curve_guidance_log = {}  # bot index -> (line_index, is_curve, has_lookahead)
 
 # --- Cross-command leftovers ------------------------------------------------

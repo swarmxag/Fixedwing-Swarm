@@ -16,11 +16,13 @@ Receiver half: medur_swarm/communication/reliable.py (keep both in sync).
 
 Node table file (JSON, `SWARM_NODES_FILE` or ~/Documents/swarm_env/swarm_nodes.json):
 
-    {"cmd_port": 12008, "ctl_port": 12002,
+    {"mode": "onboard", "cmd_port": 12008, "ctl_port": 12002,
      "nodes": {"1": {"ip": "192.168.6.101"}, "2": {"ip": "192.168.6.102"}}}
 
-Without that file the router runs in LEGACY mode: one implicit node at
-127.0.0.1, always the master -- the original single-computer behaviour.
+Without that file, or with "mode": "single", the router runs in LEGACY mode:
+one implicit node at 127.0.0.1, always the master -- the original
+single-computer behaviour. A file without "mode" is "onboard" (older files).
+The GCS edits this file through `Router.configure`, which applies it at once.
 """
 
 import collections
@@ -38,6 +40,30 @@ ACK_TIMEOUT = float(os.environ.get("SWARM_ACK_TIMEOUT", "0.25"))
 RETRIES = int(os.environ.get("SWARM_RETRIES", "4"))
 MAX_PAYLOAD = 60000
 LEGACY_NODE = 0
+DEFAULT_CMD_PORT, DEFAULT_CTL_PORT = 12008, 12002
+MODES = ("single", "onboard")
+
+
+def parse_node_table(cfg):
+    """Validate a node table dict. Returns (mode, ports, nodes) with
+    nodes = {uav id: {"ip", "cmd", "ctl"}}; raises ValueError/KeyError/TypeError."""
+    mode = cfg.get("mode", "onboard")
+    if mode not in MODES:
+        raise ValueError("mode must be 'single' or 'onboard', not %r" % (mode,))
+    cmd_port = int(cfg.get("cmd_port", DEFAULT_CMD_PORT))
+    ctl_port = int(cfg.get("ctl_port", DEFAULT_CTL_PORT))
+    nodes, seen_ips = {}, set()
+    for key, value in (cfg.get("nodes") or {}).items():
+        uav_id, ip = int(key), str(ipaddress.ip_address(str(value["ip"]).strip()))
+        if uav_id <= 0:
+            raise ValueError("node id must be positive: %s" % key)
+        if ip in seen_ips:
+            raise ValueError("duplicate ip %s" % ip)
+        seen_ips.add(ip)
+        nodes[uav_id] = {"ip": ip, "cmd": int(value.get("cmd_port", cmd_port)), "ctl": int(value.get("ctl_port", ctl_port))}
+    if mode == "onboard" and not nodes:
+        raise ValueError("no nodes")
+    return mode, (cmd_port, ctl_port), nodes
 
 _failures = contextvars.ContextVar("swarm_link_failures", default=None)
 
@@ -213,8 +239,11 @@ class Router:
         self.master_missed = 0  # consecutive failed master heartbeats
         self.master_last_seen = None
         self.replication = None  # last snapshot relay result
-        self.links = {}
+        self.links = {}  # never shrinks: a send racing a reconfigure still finds its link
         self.load_error = None
+        self.mode = "single"  # configured mode ("single" / "onboard"), None if the file is invalid
+        self.ports = (DEFAULT_CMD_PORT, DEFAULT_CTL_PORT)
+        self.table = {}  # configured onboard computers, kept in single mode too (GUI editor)
         self._load()
 
     # -- configuration -----------------------------------------------------
@@ -225,42 +254,108 @@ class Router:
     def _load(self):
         try:
             with open(self._nodes_file, encoding="utf-8") as f:
-                cfg = json.load(f)
-            cmd_port, ctl_port = int(cfg.get("cmd_port", 12008)), int(cfg.get("ctl_port", 12002))
-            nodes, seen_ips = {}, set()
-            for key, value in cfg["nodes"].items():
-                uav_id, ip = int(key), str(ipaddress.ip_address(value["ip"]))
-                if uav_id <= 0:
-                    raise ValueError("node id must be positive: %s" % key)
-                if ip in seen_ips:
-                    raise ValueError("duplicate ip %s" % ip)
-                seen_ips.add(ip)
-                nodes[uav_id] = {"ip": ip, "cmd": int(value.get("cmd_port", cmd_port)), "ctl": int(value.get("ctl_port", ctl_port))}
-            if not nodes:
-                raise ValueError("no nodes")
-            self.nodes = nodes
+                mode, ports, table = parse_node_table(json.load(f))
+            error = None
         except FileNotFoundError:
-            self.nodes = {LEGACY_NODE: {"ip": "127.0.0.1", "cmd": 12008, "ctl": 12002}}
-        except (ValueError, KeyError, TypeError, OSError) as e:
-            self.load_error = "invalid node table %s: %r" % (self._nodes_file, e)
-            print("[swarm_link]", self.load_error)
-            self.nodes = {}  # refuse to guess: nothing is routable until fixed
-        for uav_id in self.nodes:
-            self.links[uav_id] = ReliableUdp(node=uav_id)
-        if self.legacy and self.nodes:
-            self.master = LEGACY_NODE
-        else:
-            self._load_state()
+            mode, ports, table, error = "single", (DEFAULT_CMD_PORT, DEFAULT_CTL_PORT), {}, None
+        except (ValueError, KeyError, TypeError, AttributeError, OSError) as e:
+            mode, ports, table = None, (DEFAULT_CMD_PORT, DEFAULT_CTL_PORT), {}
+            error = "invalid node table %s: %r" % (self._nodes_file, e)
+            print("[swarm_link]", error)
+        self._apply(mode, ports, table, error)
+
+    def _apply(self, mode, ports, table, error=None):
+        """Make a validated table the active one: the same state a server
+        restart with that file would reach (master from the saved state),
+        except that the epoch never goes backwards."""
+        with self._lock:
+            if mode == "single":
+                active = {LEGACY_NODE: {"ip": "127.0.0.1", "cmd": DEFAULT_CMD_PORT, "ctl": DEFAULT_CTL_PORT}}
+            else:
+                active = table  # {} on error: refuse to guess, nothing is routable until fixed
+            for uav_id in active:
+                if uav_id not in self.links:
+                    self.links[uav_id] = ReliableUdp(node=uav_id)
+            # Drop the master before swapping the table so no send picks a
+            # master that is not in the new table.
+            self.master = None
+            self.master_missed = 0
+            self.master_last_seen = None
+            self.replication = None
+            self.pending_demotions = {n for n in self.pending_demotions if n in active}
+            self.mode, self.ports, self.table, self.load_error = mode, ports, table, error
+            self.nodes = active
+            if self.legacy:
+                self.master = LEGACY_NODE
+            elif self.nodes:
+                self._load_state()
 
     def _load_state(self):
         try:
             with open(self._state_file, encoding="utf-8") as f:
                 saved = json.load(f)
-            self.epoch = int(saved.get("epoch", 0))
+            # Nodes adopt the highest epoch they see and refuse older ones.
+            self.epoch = max(self.epoch, int(saved.get("epoch", 0)))
             master = saved.get("master")
             self.master = master if master in self.nodes else None
         except (OSError, ValueError, TypeError):
             pass
+
+    def configure(self, mode, nodes):
+        """Operator edit from the GCS: `nodes` is a list of {"id", "ip"}.
+        Validated, saved to the node table file and applied at once. Nothing
+        changes if it is invalid or if switching mode would leave a swarm
+        program flying the UAVs on the other side."""
+        with self._lock:
+            try:
+                if mode not in MODES:
+                    raise ValueError("mode must be 'single' or 'onboard'")
+                cmd_port, ctl_port = self.ports
+                out = {}
+                for entry in nodes or []:
+                    key = str(entry.get("id", "")).strip()
+                    if key in out:
+                        raise ValueError("UAV %s is listed twice" % key)
+                    node = {"ip": str(entry.get("ip", "")).strip()}
+                    old = self.table.get(int(key)) if key.isdigit() else None
+                    if old and old["cmd"] != cmd_port:
+                        node["cmd_port"] = old["cmd"]  # keep hand-set per-node ports
+                    if old and old["ctl"] != ctl_port:
+                        node["ctl_port"] = old["ctl"]
+                    out[key] = node
+                cfg = {"mode": mode, "cmd_port": cmd_port, "ctl_port": ctl_port, "nodes": out}
+                parsed = parse_node_table(cfg)
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                return {"ok": False, "reason": "invalid", "detail": str(e)}
+
+            busy = self._mode_switch_blocker(mode)
+            if busy:
+                return {"ok": False, "reason": busy}
+
+            os.makedirs(os.path.dirname(os.path.abspath(self._nodes_file)), exist_ok=True)
+            tmp = self._nodes_file + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, indent=2)
+            os.replace(tmp, self._nodes_file)
+            self._apply(*parsed)
+            print("[swarm_link] node table saved (%s, %d node(s)): %s" % (mode, len(out), self._nodes_file))
+            return {"ok": True, "mode": mode, "master": self.master}
+
+    def _mode_switch_blocker(self, mode):
+        """Reason not to switch to `mode` now, or None. Never two swarm
+        programs commanding the UAVs: the side being left must not be live."""
+        if mode == "onboard" and self.legacy:
+            st = self.probe(LEGACY_NODE)
+            if st is not None and st.get("legacy"):
+                return "single_computer_swarm_running"
+        if mode == "single" and not self.legacy and self.nodes:
+            ids = sorted(self.nodes)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(ids)) as pool:
+                states = list(pool.map(self.probe, ids))
+            masters = [n for n, st in zip(ids, states) if st and st.get("role") == "master"]
+            if masters:
+                return "onboard_master_running:%s" % ",".join(map(str, masters))
+        return None
 
     def _save_state(self):
         os.makedirs(os.path.dirname(self._state_file), exist_ok=True)
@@ -270,9 +365,14 @@ class Router:
         os.replace(tmp, self._state_file)  # epoch must never go backwards across a restart
 
     # -- addressing --------------------------------------------------------
-    def address(self, node, kind):
-        n = self.nodes[node]
+    def address(self, node, kind, nodes=None):
+        n = (self.nodes if nodes is None else nodes)[node]
         return (n["ip"], n["cmd"] if kind == "cmd" else n["ctl"])
+
+    # The node table can be replaced at any time from the GCS (`configure`).
+    # `_apply` swaps in a NEW dict and never mutates the old one, so methods
+    # that run outside the lock read `self.nodes` once and use that snapshot
+    # for every lookup; a node removed meanwhile is then simply not in it.
 
     # -- sending -----------------------------------------------------------
     def send(self, data, kind="cmd"):
@@ -280,11 +380,12 @@ class Router:
         payload = data.decode("utf-8") if isinstance(data, (bytes, bytearray)) else str(data)
         if self.load_error:
             return self._refuse(payload, self.load_error)
-        if self.master is None:
+        master, nodes = self.master, self.nodes
+        if master is None or master not in nodes:
             return self._refuse(payload, "no_master_selected")
         # The UAV ids inside a command are NOT checked against the node table:
         # nodes are swarm computers, and the master flies every connected UAV.
-        return self.links[self.master].sendto(payload, self.address(self.master, kind), self.epoch)
+        return self.links[master].sendto(payload, self.address(master, kind, nodes), self.epoch)
 
     def _refuse(self, payload, reason):
         record_failure(self.master, None, reason, payload)
@@ -294,29 +395,34 @@ class Router:
         """Deliver to EVERY node (origin / geofence / clear_csv). Returns
         {node: True | reason}; failures are also recorded for the request."""
         payload = data.decode("utf-8") if isinstance(data, (bytes, bytearray)) else str(data)
-        if not self.nodes:
+        nodes = self.nodes
+        if not nodes:
             self._refuse(payload, self.load_error or "no_nodes")
             return {}
         results = {}
 
         def one(node):
             link = self.links[node]
-            ok = link.sendto(payload, self.address(node, kind), self.epoch)
+            ok = link.sendto(payload, self.address(node, kind, nodes), self.epoch)
             return node, ok
 
         # Worker threads do not inherit the request's failure list, so collect
         # in the calling thread from the return values.
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(self.nodes)) as pool:
-            futures = [pool.submit(contextvars.copy_context().run, one, n) for n in self.nodes]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(nodes)) as pool:
+            futures = [pool.submit(contextvars.copy_context().run, one, n) for n in nodes]
             for fut in futures:
                 node, ok = fut.result()
                 results[node] = True if ok else "not_delivered"
         return results
 
     # -- liveness / eligibility -------------------------------------------
-    def probe(self, node, timeout=0.2, retries=2):
-        """Ask the node for its real state. None if it does not answer."""
-        ack = self.links[node].call("ping", self.address(node, "cmd"), timeout=timeout, retries=retries)
+    def probe(self, node, timeout=0.2, retries=2, nodes=None):
+        """Ask the node for its real state. None if it does not answer (or
+        is no longer in the node table)."""
+        nodes = self.nodes if nodes is None else nodes
+        if node not in nodes:
+            return None
+        ack = self.links[node].call("ping", self.address(node, "cmd", nodes), timeout=timeout, retries=retries)
         return None if ack is None else ack.get("st") or {}
 
     def eligibility(self, node):
@@ -346,10 +452,11 @@ class Router:
     def master_snapshot(self):
         """The active master's own report of its state (legacy mode too), or
         None if it cannot be read."""
-        if self.master is None or self.load_error:
+        master, nodes = self.master, self.nodes
+        if master is None or master not in nodes or self.load_error:
             return None
-        ack = self.links[self.master].call(
-            "snapshot", self.address(self.master, "cmd"), timeout=0.4, retries=2
+        ack = self.links[master].call(
+            "snapshot", self.address(master, "cmd", nodes), timeout=0.4, retries=2
         )
         return ack.get("data") if ack and ack.get("ok") else None
 
@@ -379,8 +486,11 @@ class Router:
             return {"ok": True, "master": node, "epoch": new_epoch, "old_master": old, "old_master_demoted": demoted, "status": ack.get("st")}
 
     def retry_demotions(self):
+        nodes = self.nodes
         for old in list(self.pending_demotions):
-            ack = self.links[old].call("role", self.address(old, "cmd"), epoch=self.epoch, role="standby", node=old, timeout=0.2, retries=1)
+            if old not in nodes:
+                continue
+            ack = self.links[old].call("role", self.address(old, "cmd", nodes), epoch=self.epoch, role="standby", node=old, timeout=0.2, retries=1)
             if ack is not None and ack.get("ok"):
                 self.pending_demotions.discard(old)
 
@@ -396,10 +506,10 @@ class Router:
         heartbeat), relay it to every standby, which stores it durably.
         Promotion is NOT automatic: a lost master only raises `master_lost`
         for the operator."""
-        if self.legacy or self.master is None or self.load_error:
+        master, nodes = self.master, self.nodes
+        if LEGACY_NODE in nodes or master is None or master not in nodes or self.load_error:
             return None
-        master = self.master
-        ack = self.links[master].call("snapshot", self.address(master, "cmd"), timeout=0.4, retries=2)
+        ack = self.links[master].call("snapshot", self.address(master, "cmd", nodes), timeout=0.4, retries=2)
         if ack is None:
             self.master_missed += 1
             return None
@@ -409,11 +519,11 @@ class Router:
             self.replication = {"ok": False, "why": ack.get("why"), "at": time.time()}
             return self.replication
         snap = ack["data"]
-        standbys = [n for n in self.nodes if n != master]
+        standbys = [n for n in nodes if n != master]
         delivered = {}
 
         def push(node):
-            r = self.links[node].call("replicate", self.address(node, "cmd"), epoch=self.epoch,
+            r = self.links[node].call("replicate", self.address(node, "cmd", nodes), epoch=self.epoch,
                                       timeout=0.4, retries=2, snap=snap)
             return node, (None if r is None else (True if r.get("ok") else r.get("why")))
 
@@ -461,19 +571,26 @@ class Router:
         if probe:
             self.retry_demotions()
             self.ensure_replicator()
-        ids = sorted(self.nodes)
+        nodes = self.nodes
+        ids = sorted(nodes)
         if probe and ids:
             with concurrent.futures.ThreadPoolExecutor(max_workers=len(ids)) as pool:
-                states = list(pool.map(self.probe, ids))
+                states = list(pool.map(lambda n: self.probe(n, nodes=nodes), ids))
         else:
             states = [self.links[n].last_status or None for n in ids]
         out = [
-            {"id": n, "ip": self.nodes[n]["ip"], "reachable": st is not None, "status": st}
+            {"id": n, "ip": nodes[n]["ip"], "reachable": st is not None, "status": st}
             for n, st in zip(ids, states)
         ]
         return {
-            "legacy": self.legacy,
+            "legacy": LEGACY_NODE in nodes,
             "load_error": self.load_error,
+            # What the operator configured, for the GCS node table editor.
+            "config": {
+                "mode": self.mode,
+                "file": self._nodes_file,
+                "nodes": [{"id": n, "ip": v["ip"]} for n, v in sorted(self.table.items())],
+            },
             "master": self.master,
             "epoch": self.epoch,
             "pending_demotions": sorted(self.pending_demotions),
