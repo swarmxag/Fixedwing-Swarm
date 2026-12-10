@@ -134,7 +134,12 @@ def assign_goal_tasks(
 
 
 def assign_autogoal_tasks(
-    selected_indexes, per_uav_goal_xy, guided_circle_radius, guided_circle_direction
+    selected_indexes,
+    per_uav_goal_xy,
+    guided_circle_radius,
+    guided_circle_direction,
+    per_uav_radius=None,
+    per_uav_direction=None,
 ):
     """'Automate Goals' variant of assign_goal_tasks.
 
@@ -154,6 +159,11 @@ def assign_autogoal_tasks(
     Re-calling this (e.g. after a mid-flight radius change regenerates the
     layout) simply overwrites each bot's task, same "new command
     terminates the old one" behavior assign_goal_tasks already has.
+
+    per_uav_radius / per_uav_direction (slot order): each UAV's own loiter
+    radius and direction, read from the aircraft once when the command was
+    given. They are frozen into the task ("autogoal_radius") and used for the
+    handoff to the circle; None keeps the single-radius behaviour.
     """
     boundary.check_points(per_uav_goal_xy[: len(selected_indexes)], "auto-goal")
     # The layout radius can be ahead of the live WP_LOITER_RAD during a radius
@@ -162,9 +172,15 @@ def assign_autogoal_tasks(
         layout_radius = abs(float(guided_circle_radius))
     except (TypeError, ValueError):
         layout_radius = 0.0
+
+    def slot_radius(slot):
+        if per_uav_radius and slot < len(per_uav_radius):
+            return abs(float(per_uav_radius[slot]))
+        return layout_radius
+
     boundary.check_loiter(
         [
-            (per_uav_goal_xy[slot], max(layout_radius, _uav_loiter_radius_m(bot_index)))
+            (per_uav_goal_xy[slot], max(slot_radius(slot), _uav_loiter_radius_m(bot_index)))
             for slot, bot_index in enumerate(selected_indexes)
             if slot < len(per_uav_goal_xy)
         ],
@@ -183,7 +199,7 @@ def assign_autogoal_tasks(
             state.goal_min_distance.pop(bot_index, None)
             state.bot_step_last_time.pop(bot_index, None)
             lifecycle.claim(bot_index)
-            state.active_goal_tasks[bot_index] = {
+            task = {
                 "type": "goal",
                 "goals": [goal_xy],
                 "goal_index": 0,
@@ -196,14 +212,20 @@ def assign_autogoal_tasks(
                 # and never pulls another UAV in.
                 "autogoal": True,
             }
+            if per_uav_radius and slot < len(per_uav_radius):
+                task["guided_circle_radius"] = abs(float(per_uav_radius[slot]))
+                task["autogoal_radius"] = abs(float(per_uav_radius[slot]))
+                if per_uav_direction and slot < len(per_uav_direction):
+                    task["guided_circle_direction"] = per_uav_direction[slot]
+            state.active_goal_tasks[bot_index] = task
     print(
         "[autogoal-task] assigned",
         selected_indexes,
         per_uav_goal_xy,
         "circle_radius",
-        guided_circle_radius,
+        per_uav_radius if per_uav_radius else guided_circle_radius,
         "circle_direction",
-        guided_circle_direction,
+        per_uav_direction if per_uav_direction else guided_circle_direction,
     )
 
 
@@ -1153,6 +1175,56 @@ def apply_loiter_radius_change(indexes, signed_radius):
             )
 
 
+AUTOGOAL_RADIUS_MISMATCH_HOLD_S = 3.0
+
+
+def _readable_loiter_radius_m(i):
+    """Live |WP_LOITER_RAD| of UAV i, or None if it cannot be read (no
+    default: a missing value must not look like a mismatch)."""
+    if not state.master_flag or i >= len(state.vehicles):
+        return None
+    try:
+        radius = abs(float(state.vehicles[i].parameters["WP_LOITER_RAD"]))
+    except Exception:
+        return None
+    return radius if radius > 0 else None
+
+
+def _warn_autogoal_radius_mismatch(i, task, now=None):
+    """Auto-goal tasks only, console only -- nothing is commanded. The layout
+    was made with the radius read when Automate Goals was given
+    (task["autogoal_radius"]). If the aircraft's radius has differed from it
+    for AUTOGOAL_RADIUS_MISMATCH_HOLD_S (e.g. changed in Mission Planner),
+    say so once per task so the operator can re-send Automate Goals. The hold
+    skips the moment between a GCS radius write and the swarm re-spacing."""
+    frozen = task.get("autogoal_radius")
+    if not frozen or task.get("autogoal_radius_warned"):
+        return
+    live = _readable_loiter_radius_m(i)
+    now = time.time() if now is None else now
+    mismatch = (
+        live is not None
+        and abs(live - float(frozen)) > config.CIRCLE_RADIUS_REDRAW_TOLERANCE_M
+    )
+    with state.active_goal_tasks_lock:
+        current = state.active_goal_tasks.get(i)
+        if current is not task:
+            return  # replaced meanwhile
+        if not mismatch:
+            task.pop("autogoal_radius_mismatch_since", None)
+            return
+        since = task.setdefault("autogoal_radius_mismatch_since", now)
+        if now - since < AUTOGOAL_RADIUS_MISMATCH_HOLD_S:
+            return
+        task["autogoal_radius_warned"] = True
+    print(
+        f"[autogoal] WARNING UAV {state.pos_array[i]}: loiter radius is now "
+        f"{live:.0f} m, but its auto-goal layout was made with {float(frozen):.0f} m "
+        "(read when Automate Goals was sent). Circles may overlap -- send "
+        "Automate Goals again to re-space."
+    )
+
+
 def _start_guided_circle_task(i, task):
     """Transitions a completed goal task into a loitering circle around its
     final goal point. Mirrors the original (dead) foreground guided_circle
@@ -1184,11 +1256,16 @@ def _start_guided_circle_task(i, task):
         return None
     # Ring size = the aircraft's own current loiter radius, with the
     # requested value as the fallback if the live parameter can't be read.
-    radius = _uav_loiter_radius_m(i)
+    # Auto-goal: the radius read from the aircraft when the command was given
+    # (its layout was spaced for it); the redraw in _drive_guided_circle_task
+    # still follows a later live change.
+    frozen_radius = task.get("autogoal_radius")
+    radius = float(frozen_radius) if frozen_radius else _uav_loiter_radius_m(i)
     if radius <= 0:
         radius = requested_radius
     print(
-        "guided_circle radius (live WP_LOITER_RAD)",
+        "guided_circle radius",
+        "(read at Automate Goals)" if frozen_radius else "(live WP_LOITER_RAD)",
         radius,
         "requested",
         requested_radius,
@@ -1230,7 +1307,7 @@ def _start_guided_circle_task(i, task):
         f"({entry_distance_m:.0f} m away)",
     )
     ring = _assign_loiter_ring(i, center)
-    return {
+    circle_task = {
         "type": "guided_circle",
         # Own ring around this goal (slot/base/radius), None without rings.
         "ring": ring,
@@ -1250,9 +1327,15 @@ def _start_guided_circle_task(i, task):
         # Still part of the "Automate Goals" layout once circling.
         "autogoal": bool(task.get("autogoal")),
     }
+    if frozen_radius:
+        circle_task["autogoal_radius"] = float(frozen_radius)
+        if task.get("autogoal_radius_warned"):
+            circle_task["autogoal_radius_warned"] = True  # said once already
+    return circle_task
 
 
 def _drive_goal_task(i, b, task, completed):
+    _warn_autogoal_radius_mismatch(i, task)  # auto-goal only; prints, never commands
     goals = task.get("goals", [])
     goal_index = task.get("goal_index", 0)
     if goal_index >= len(goals):
@@ -1292,7 +1375,10 @@ def _drive_goal_task(i, b, task, completed):
         # Sim units are half-scale, so double to compare in real metres.
         goal_distance = 2.0 * math.hypot(goal_position[0] - b.x, goal_position[1] - b.y)
         if requested_radius > 0:
-            radius = _uav_loiter_radius_m(i)
+            # Auto-goal: the radius read when the command was given (what its
+            # layout was spaced for); plain goal: the live WP_LOITER_RAD.
+            frozen_radius = task.get("autogoal_radius")
+            radius = float(frozen_radius) if frozen_radius else _uav_loiter_radius_m(i)
             reached_goal = goal_distance <= radius
             if reached_goal:
                 print(
@@ -1330,10 +1416,17 @@ def _drive_goal_task(i, b, task, completed):
                 requested = int(float(task.get("guided_circle_radius") or 0))
             except (TypeError, ValueError):
                 requested = 0
-            circle_radius = _uav_loiter_radius_m(i) if requested > 0 else 0
+            frozen_radius = task.get("autogoal_radius")
+            if requested <= 0:
+                circle_radius = 0
+            elif frozen_radius:
+                circle_radius = float(frozen_radius)
+            else:
+                circle_radius = _uav_loiter_radius_m(i)
             print(
                 f"[goal-task] UAV {state.pos_array[i]} reached its final goal; "
-                f"guided-circle radius = {circle_radius} m (live WP_LOITER_RAD)"
+                f"guided-circle radius = {circle_radius} m "
+                + ("(read at Automate Goals)" if frozen_radius else "(live WP_LOITER_RAD)")
             )
             circle_task = _start_guided_circle_task(i, task)
             # This goal task is over either way -- drop its closest-approach
@@ -1395,6 +1488,7 @@ def _drive_guided_circle_task(i, b, task, completed):
     if not circle_points:
         completed.append(i)
         return
+    _warn_autogoal_radius_mismatch(i, task)  # auto-goal only; prints, never commands
     center = task.get("center")
     if center is None:
         # Older/partial task dicts: fall back to the ring's centroid.

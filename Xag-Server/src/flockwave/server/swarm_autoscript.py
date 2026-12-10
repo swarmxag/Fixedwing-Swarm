@@ -45,6 +45,23 @@ def is_server_running(exe_name):
 def run_server_exe(sim_enable=False, server_address="127.0.0.1"):
     """Launch the fixed-wing swarm script under its own venv in a new console,
     the same way run_server_exe() launches copter_swarm.exe."""
+    # Packaged release: the launcher sets FIXED_WING_EXE to
+    # swarm_server\medur_fixed_wing.exe. Settings reach it through the
+    # inherited environment (xag_swarm_settings.json -> SWARM_* variables).
+    swarm_exe = os.environ.get("FIXED_WING_EXE")
+    if swarm_exe:
+        if not os.path.exists(swarm_exe):
+            print(f"ERROR: swarm exe not found at {swarm_exe}")
+            return
+        print("Starting fixed-wing swarm:", swarm_exe)
+        subprocess.Popen(
+            [swarm_exe],
+            cwd=os.path.dirname(swarm_exe),
+            creationflags=subprocess.CREATE_NEW_CONSOLE,
+        )
+        print("Server started!")
+        return
+
     if os.sep in FIXED_WING_PYTHON and not os.path.exists(FIXED_WING_PYTHON):
         print(f"ERROR: python interpreter not found at {FIXED_WING_PYTHON}")
         return

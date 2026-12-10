@@ -7,6 +7,7 @@ import config from 'config';
 import { all } from 'redux-saga/effects';
 
 import beaconSaga from '~/features/beacons/saga';
+import flightTimeSaga from '~/features/flight-time/saga';
 import hotkeySaga from '~/features/hotkeys/saga';
 import localServerSaga from '~/features/local-server/saga';
 import measurementSaga from '~/features/measurement/saga';
@@ -29,6 +30,7 @@ import onboardingSaga from './onboarding';
 export default function* rootSaga() {
   const { localServer } = (window ? window.bridge : null) || {};
   const sagas = [
+    flightTimeSaga(),
     hotkeySaga(),
     measurementSaga(),
     onboardingSaga(),

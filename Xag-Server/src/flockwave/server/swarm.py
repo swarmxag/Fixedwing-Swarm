@@ -1130,6 +1130,9 @@ def autogoal_socket(
 
     Wire format mirrors goal_socket, with two trailing fields:
         autogoal_<[[lat,lon]]>_<direction>_<radius>_<[ids]>_<bearing>_<safety_margin>
+
+    <radius> is either one number or, as app.py sends it now, the per-UAV
+    table read from the aircraft: {"<id>":<signed radius>,...} (no '_').
     """
     print("***Automate goals*****!!!!!")
     ids = ids or []
@@ -1145,7 +1148,8 @@ def autogoal_socket(
 
     bearing = _num(bearing, 90)
     safety_margin = _num(safety_margin, 50)
-    radius = _num(radius, 0)
+    if not (isinstance(radius, str) and radius.startswith("{")):
+        radius = _num(radius, 0)
     for num in goal_num:
         num.reverse()
     data = "_".join(

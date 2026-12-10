@@ -158,6 +158,41 @@ def loiter_goal_latlon_list(
     ]
 
 
+def loiter_goal_latlon_list_radii(
+    goal_lat,
+    goal_lon,
+    radii_m,
+    bearing_deg=DEFAULT_BEARING_DEG,
+    safety_margin_m=DEFAULT_SAFETY_MARGIN_M,
+):
+    """One loiter centre per UAV when each UAV has its OWN radius (read from
+    the aircraft). ``radii_m`` is in slot order; consecutive centres are
+    ``r_k + r_k+1 + safety_margin_m`` apart, so circles of different sizes
+    still never overlap. With every radius equal this is exactly
+    ``loiter_goal_latlon_list`` (distance i * (2r + margin))::
+
+        UAV 1 r=800     UAV 2 r=600       UAV 3 r=600
+           O --- 800 + 600 + 50 --- O --- 600 + 600 + 50 --- O
+    """
+    radii = [abs(float(r)) for r in radii_m]
+    if not radii:
+        raise ValueError("num_uavs must be >= 1")
+    if min(radii) <= 0:
+        raise ValueError("loiter_radius_m must be > 0")
+    if len(set(radii)) == 1:
+        return loiter_goal_latlon_list(
+            goal_lat, goal_lon, len(radii), radii[0], bearing_deg, safety_margin_m
+        )
+    bearing_deg = float(bearing_deg)
+    safety_margin_m = float(safety_margin_m)
+    points = [(goal_lat, goal_lon)]
+    distance = 0.0
+    for k in range(1, len(radii)):
+        distance += radii[k - 1] + radii[k] + safety_margin_m
+        points.append(destination_point(goal_lat, goal_lon, bearing_deg, distance))
+    return points
+
+
 if __name__ == "__main__":
     demo = generate_loiter_goal_points(
         goal_lat=26.96256333175016,

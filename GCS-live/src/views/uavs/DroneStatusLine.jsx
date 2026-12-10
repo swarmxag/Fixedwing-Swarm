@@ -15,6 +15,7 @@ import { BatteryFormatter } from '~/components/battery';
 import BatteryIndicator from '~/components/BatteryIndicator';
 import ColoredLight from '~/components/ColoredLight';
 import StatusPill from '~/components/StatusPill';
+import { FlightTimeLabel } from '~/features/flight-time/FlightTimeLabel';
 import { getBatteryFormatter } from '~/features/settings/selectors';
 import {
   createSingleUAVStatusSummarySelector,
@@ -108,6 +109,7 @@ const DroneStatusLine = ({
   headingDeviation,
   gone,
   gpsFixType,
+  id,
   label,
   localPosition,
   missing,
@@ -179,7 +181,8 @@ const DroneStatusLine = ({
           )}
           <StatusText status={headingDeviationToStatus(headingDeviation)}>
             {padStart(!isNil(heading) ? Math.round(heading) + '°' : '', 5)}
-          </StatusText>
+          </StatusText>{' '}
+          <FlightTimeLabel uavId={id} />
           <span className={classes.debugString}>
             {debugString ? ' ' + debugString : ''}
           </span>
@@ -206,6 +209,7 @@ DroneStatusLine.propTypes = {
   gpsFixType: PropTypes.number,
   heading: PropTypes.number,
   headingDeviation: PropTypes.number,
+  id: PropTypes.string,
   label: PropTypes.string,
   localPosition: PropTypes.arrayOf(PropTypes.number),
   missing: PropTypes.bool,

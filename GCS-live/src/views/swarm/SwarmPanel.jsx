@@ -326,6 +326,18 @@ const SwarmPanel = ({
     return true;
   };
 
+  // "Automate Goals": the server reads each UAV's loiter radius once; if one
+  // cannot be read (or is 0) it answers "loiter_radius_unread|<message>" and
+  // sends nothing to the swarm.
+  const refusedForRadius = (res) => {
+    const body = res?.body?.message;
+    if (typeof body !== 'string' || !body.startsWith('loiter_radius_unread')) {
+      return false;
+    }
+    dispatch(showError(body.slice(body.indexOf('|') + 1)));
+    return true;
+  };
+
   const handlePoint = async (message) => {
     if (selectedFeatureIds.length === 0) {
       dispatch(showError(`${message} needs a path or point`));
@@ -347,7 +359,7 @@ const SwarmPanel = ({
         return;
       }
 
-      if (refusedForHeight(res) || refusedForBoundary(res)) {
+      if (refusedForHeight(res) || refusedForBoundary(res) || refusedForRadius(res)) {
         return;
       }
 

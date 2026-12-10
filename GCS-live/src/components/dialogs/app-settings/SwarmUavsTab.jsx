@@ -33,6 +33,20 @@ const SwarmUavsTab = ({dispatch,speed,radius,direction,selectedIds,onClose}) => 
         radius: radius,
       });
 
+      // A radius change that would push an "Automate Goals" circle outside
+      // the geofence is refused by the server before WP_LOITER_RAD is written:
+      // "out_of_boundary|Command not sent: <reason>". Keep the dialog open.
+      const body = res?.body?.message;
+      if (typeof body === 'string' && body.startsWith('out_of_boundary')) {
+        dispatch(
+          showNotification({
+            message: `Radius not changed. ${body.slice(body.indexOf('|') + 1)}`,
+            semantics: MessageSemantics.ERROR,
+          })
+        );
+        return;
+      }
+
       if (Boolean(res?.body?.message)) {
         dispatch(
           showNotification({

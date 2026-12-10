@@ -59,7 +59,8 @@ from .registries import (
 from .version import __version__ as server_version
 from .swarm import *
 from .swarm_link import ROUTER as SWARM_ROUTER, collect_failures
-from . import fence_guard, height_guard
+from . import autogoal_radius, fence_guard, height_guard
+import copy
 from flockwave.server.ext.mavlink.automission import AutoMissionManager
 from flockwave.server.ext.mavlink.enums import MAVCommand
 from typing import List
@@ -972,6 +973,19 @@ class SkybrushServer(DaemonApp):
             rad = parameters.get("radius")
             if parameters.get("direction").lower().startswith("a"):
                 rad = -rad
+            changed_ids = []
+            for id in selectedIds:
+                try:
+                    changed_ids.append(int(id))
+                except (TypeError, ValueError):
+                    pass
+            # A UAV on "Automate Goals" is re-spaced with its new radius on the
+            # swarm: refuse BEFORE writing WP_LOITER_RAD if that would put a
+            # circle outside the geofence (nothing is written then).
+            if refused := autogoal_radius.check_radius_change(changed_ids, rad):
+                print("[fence-guard] radius change refused:", refused)
+                response.body["message"] = refused
+                return response
             for id in selectedIds:
                 uav = self.find_uav_by_id(id)
                 if uav:
@@ -986,6 +1000,7 @@ class SkybrushServer(DaemonApp):
             # and the running mission is not interrupted.
             # Signed (negative = anticlockwise) so the swarm's saved ring radius
             # keeps the direction just set; auto-goal spacing uses abs().
+            autogoal_radius.note_radius_change(changed_ids, rad)
             autogoal_radius_socket(int(rad), selectedIds)
 
         if msg == "setaltitude":
@@ -1255,6 +1270,7 @@ class SkybrushServer(DaemonApp):
 
         if msg == "stop":
             result = explicit_stop()
+            autogoal_radius.forget()  # the swarm drops its layouts on stop too
 
         if msg == "home_lock":
             result = home_lock()
@@ -1519,6 +1535,8 @@ class SkybrushServer(DaemonApp):
                     parameters.get("radius"),
                     requested_ids,
                 )
+                if result is True:  # these UAVs are no longer on auto-goal
+                    autogoal_radius.forget(requested_ids or None)
 
         if msg == "autogoal":
             # "Automate Goals" button -- same front end as "goal" (one
@@ -1526,37 +1544,76 @@ class SkybrushServer(DaemonApp):
             # radius/direction) plus a bearing and a safety margin from the
             # panel. The swarm computer turns the single point into one
             # non-overlapping loiter circle per UAV along that bearing.
+            # Each UAV's circle uses its OWN loiter radius and direction, read
+            # once from the aircraft now (autogoal_radius.py), not the radius
+            # typed in the GCS. All targets are read at the same time.
+            snapshot = None
             if get_origin() is None:
                 print("[origin reminder] Set Origin/Geofence before sending autogoal")
                 result = "origin_not_set"
-            elif refused := await height_refusal(parameters.get("ids")):
-                result = refused
-            elif refused := fence_guard.check_autogoal(
-                parameters.get("coords"),
-                len(parameters.get("ids") or [])
-                or len(list(self.object_registry.ids_by_type(UAV))),
-                parameters.get("radius"),
-                parameters.get("automateBearing", 90),
-                parameters.get("automateSafetyMargin", 50),
+            elif refused := height_guard.check(
+                parameters.get("ids"), snapshot := await master_snapshot()
             ):
-                print("[fence-guard]", refused)
                 result = refused
             else:
                 requested_ids = [int(uav_id) for uav_id in parameters.get("ids", [])]
-                if not requested_ids:
-                    stop_socket()
-                    await sleep(1)
-                direction = (
-                    1 if parameters.get("Direction", "").lower().startswith("c") else -1
-                )
-                result = autogoal_socket(
+                # Swarm slot order (the master's own list), as the swarm lays
+                # the circles out; an empty selection means every UAV it flies.
+                targets = [
+                    u
+                    for u in height_guard._ints(snapshot.get("uav_ids"))
+                    if not requested_ids or u in requested_ids
+                ]
+                uavs_by_id = {}
+                for uav_id in self.object_registry.ids_by_type(UAV):
+                    try:
+                        uavs_by_id[int(uav_id)] = self.find_uav_by_id(uav_id)
+                    except (TypeError, ValueError):
+                        pass
+                if not targets:
+                    radii, refused = None, autogoal_radius.refusal(
+                        "none of the selected UAVs is flown by the swarm"
+                    )
+                else:
+                    radii, refused = await autogoal_radius.read_loiter_radii(
+                        uavs_by_id, targets
+                    )
+                bearing = parameters.get("automateBearing", 90)
+                margin = parameters.get("automateSafetyMargin", 50)
+                if refused:
+                    print("[autogoal]", refused)  # nothing is sent, not even stop
+                    result = refused
+                elif refused := fence_guard.check_autogoal(
                     parameters.get("coords"),
-                    direction,
-                    parameters.get("radius"),
-                    requested_ids,
-                    parameters.get("automateBearing", 90),
-                    parameters.get("automateSafetyMargin", 50),
-                )
+                    len(targets),
+                    autogoal_radius.radii_in_order(radii, targets),
+                    bearing,
+                    margin,
+                ):
+                    print("[fence-guard]", refused)
+                    result = refused
+                else:
+                    gui_coords = copy.deepcopy(parameters.get("coords"))
+                    if not requested_ids:
+                        stop_socket()
+                        await sleep(1)
+                    direction = (
+                        1
+                        if parameters.get("Direction", "").lower().startswith("c")
+                        else -1
+                    )
+                    result = autogoal_socket(
+                        parameters.get("coords"),
+                        direction,
+                        autogoal_radius.radius_table(radii, targets),
+                        requested_ids,
+                        bearing,
+                        margin,
+                    )
+                    if result is True:
+                        autogoal_radius.remember(
+                            gui_coords, targets, radii, bearing, margin
+                        )
 
         if msg == "home_goto":
             result = await height_refusal() or home_goto_socket()
@@ -1792,6 +1849,7 @@ class SkybrushServer(DaemonApp):
         if msg == "startsimulation":
             from .swarm_autoscript import is_server_running
             from .simulation_autoscript import simulation_exe
+            from .swarm_network_ip import NetworkIP
 
             if is_server_running("sim_launcher.exe"):
                 result = "Already Simulation Running"
@@ -1803,7 +1861,9 @@ class SkybrushServer(DaemonApp):
                     spacing=parameters.get("simSpacing"),
                     home_lat=lat,
                     home_lon=lon,
-                    server_address="127.0.0.1",
+                    # Same address the swarm program listens on (its
+                    # connection.py uses NetworkIP.get_ip() too).
+                    server_address=NetworkIP.get_ip(),
                     row=parameters.get("simRow"),
                     col=parameters.get("simColumn"),
                     pattern=parameters.get("simPattern"),

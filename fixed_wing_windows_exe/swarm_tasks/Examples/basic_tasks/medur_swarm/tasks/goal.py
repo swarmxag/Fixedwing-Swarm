@@ -31,6 +31,7 @@ from medur_swarm.goal_point_generator import (
     DEFAULT_BEARING_DEG,
     DEFAULT_SAFETY_MARGIN_M,
     loiter_goal_latlon_list,
+    loiter_goal_latlon_list_radii,
 )
 
 
@@ -257,11 +258,25 @@ def _autogoal_centers_to_sim_xy(latlon_list):
     return xy
 
 
+def _parse_autogoal_radius(raw):
+    """The radius field: one number (older server), or the per-UAV table the
+    server read from the aircraft when the command was given,
+    {"<id>": <signed WP_LOITER_RAD>, ...}. Returns (radius, radii_by_id):
+    radius is the largest |radius| (only used for "is there a loiter at all"),
+    radii_by_id is {int id: signed radius} or None for a plain number."""
+    raw = str(raw).strip()
+    if raw.startswith("{"):
+        radii_by_id = {int(k): float(v) for k, v in json.loads(raw).items()}
+        radius = max((abs(r) for r in radii_by_id.values()), default=0.0)
+        return radius, radii_by_id
+    return float(raw), None
+
+
 def _parse_autogoal(msg_parts):
     """autogoal_<centersJson>_<direction>_<radius>_<idsJson>_<bearing>_<safety>"""
     centers = json.loads(msg_parts[1])
     direction = _autogoal_direction_sign(msg_parts[2])
-    radius = float(msg_parts[3])
+    radius, radii_by_id = _parse_autogoal_radius(msg_parts[3])
     selected_uav_ids = parse_selected_uav_ids(
         msg_parts[4] if len(msg_parts) > 4 else None
     )
@@ -288,7 +303,30 @@ def _parse_autogoal(msg_parts):
         selected_uav_ids,
         bearing_deg,
         safety_margin_m,
+        radii_by_id,
     )
+
+
+def _slot_radii(selected_indexes, radii_by_id, radius, direction):
+    """Per-slot (|radius|, direction sign) from the table read off the
+    aircraft. A UAV missing from the table (joined after the read) falls back
+    to the largest radius read, with the command's direction, so its circle
+    is never spaced too tight."""
+    radii, directions = [], []
+    for i in selected_indexes:
+        uav_id = int(state.pos_array[i]) if i < len(state.pos_array) else None
+        signed = radii_by_id.get(uav_id)
+        if signed is None or abs(signed) <= 0:
+            print(
+                f"[autogoal] UAV {uav_id} not in the radius table -- using "
+                f"{radius:.0f} m"
+            )
+            radii.append(float(radius))
+            directions.append(direction)
+        else:
+            radii.append(abs(float(signed)))
+            directions.append(1 if signed > 0 else -1)
+    return radii, directions
 
 
 def _apply_autogoal(
@@ -299,25 +337,47 @@ def _apply_autogoal(
     selected_indexes,
     bearing_deg,
     safety_margin_m,
+    radii_by_id=None,
 ):
     """Shared by the foreground handler, the concurrent handler, and
     regenerate_autogoal: build per-UAV loiter centers and (re)assign the
     background tasks. Also stashes the inputs on state so a later
-    radius-only change can regenerate without the operator re-selecting."""
+    radius-only change can regenerate without the operator re-selecting.
+
+    radii_by_id ({id: signed radius}, read from the aircraft by the server
+    when the command was given): each UAV's circle uses its own radius and
+    direction, and the spacing is pairwise. None: one radius for all, as
+    before."""
     num_uavs = len(selected_indexes)
     if num_uavs < 1 or radius <= 0:
         print("[autogoal] nothing to do -- num_uavs", num_uavs, "radius", radius)
         return False
-    centers_latlon = loiter_goal_latlon_list(
-        goal_lat, goal_lon, num_uavs, radius, bearing_deg, safety_margin_m
-    )
+    if radii_by_id:
+        slot_radii, slot_directions = _slot_radii(
+            selected_indexes, radii_by_id, radius, direction
+        )
+        centers_latlon = loiter_goal_latlon_list_radii(
+            goal_lat, goal_lon, slot_radii, bearing_deg, safety_margin_m
+        )
+    else:
+        slot_radii = slot_directions = None
+        centers_latlon = loiter_goal_latlon_list(
+            goal_lat, goal_lon, num_uavs, radius, bearing_deg, safety_margin_m
+        )
     # Every autogoal path lands here -- foreground, concurrent, and the
     # regenerate triggered by an in-flight 'autogoalrad' radius change -- so
     # one gate here covers all three. Each UAV gets its own circle, so each is
     # checked against its own centre rather than the operator's single point.
 
     per_uav_xy = _autogoal_centers_to_sim_xy(centers_latlon)
-    assign_autogoal_tasks(selected_indexes, per_uav_xy, radius, direction)
+    assign_autogoal_tasks(
+        selected_indexes,
+        per_uav_xy,
+        radius,
+        direction,
+        per_uav_radius=slot_radii,
+        per_uav_direction=slot_directions,
+    )
     layout = {
         "goal_lat": goal_lat,
         "goal_lon": goal_lon,
@@ -327,6 +387,15 @@ def _apply_autogoal(
         "safety_margin_m": safety_margin_m,
         "selected_indexes": list(selected_indexes),
     }
+    if radii_by_id:
+        # Signed, per UAV of this group: what a later radius change updates.
+        layout["radii_by_id"] = {
+            int(state.pos_array[i]): (
+                slot_radii[k] if slot_directions[k] > 0 else -slot_radii[k]
+            )
+            for k, i in enumerate(selected_indexes)
+            if i < len(state.pos_array)
+        }
     # A UAV belongs to one group only: take these UAVs out of older groups,
     # drop groups left empty, and keep this one as its own group.
     taken = set(selected_indexes)
@@ -342,7 +411,7 @@ def _apply_autogoal(
         "[autogoal] centers",
         centers_latlon,
         "radius",
-        radius,
+        slot_radii if slot_radii else radius,
         "bearing",
         bearing_deg,
         "margin",
@@ -364,6 +433,7 @@ def regenerate_autogoal(
     new_bearing_deg=None,
     new_safety_margin_m=None,
     changed_indexes=None,
+    new_signed_radius=None,
 ):
     """Radius change on board mid-flight (the 'autogoalrad' command): re-space
     every "Automate Goals" GROUP that has a changed UAV still on it. Each group
@@ -374,7 +444,12 @@ def regenerate_autogoal(
     since (goal, search, ...) is left alone, never pulled back.
     changed_indexes: the UAVs whose radius was changed; if given (non-empty),
     a group with none of them on it is left unchanged. Groups nobody flies any
-    more are forgotten. Returns True if any group was rebuilt."""
+    more are forgotten. Returns True if any group was rebuilt.
+
+    A group laid out with the radii read from the aircraft (radii_by_id) keeps
+    every other UAV's radius: only the changed UAVs get the new one (signed,
+    so their direction follows too), then the group is re-spaced pairwise.
+    A group laid out with one radius gets the new radius for all, as before."""
     layouts = list(getattr(state, "autogoal_layouts", []))
     if not layouts:
         print("[autogoal] regenerate skipped -- no active Automate Goals layout")
@@ -397,6 +472,21 @@ def regenerate_autogoal(
             )
             continue
         radius = float(new_radius) if new_radius is not None else params["radius"]
+        radii_by_id = None
+        if params.get("radii_by_id"):
+            radii_by_id = dict(params["radii_by_id"])
+            if new_radius is not None:
+                signed = (
+                    float(new_signed_radius)
+                    if new_signed_radius is not None
+                    else float(new_radius)
+                )
+                for i in on_layout:
+                    if not changed_indexes or i in changed_indexes:
+                        radii_by_id[int(state.pos_array[i])] = signed
+            radius = max(
+                (abs(radii_by_id.get(int(u), 0.0)) for u in ids), default=0.0
+            )
         bearing_deg = (
             float(new_bearing_deg)
             if new_bearing_deg is not None
@@ -417,6 +507,7 @@ def regenerate_autogoal(
                 on_layout,
                 bearing_deg,
                 safety_margin_m,
+                radii_by_id,
             ):
                 rebuilt = True
         except FenceViolation as e:
@@ -454,7 +545,11 @@ def _autogoal_radius_change(data):
     if changed_indexes:
         # Common-goal rings: never write the old radius back (see runner).
         apply_loiter_radius_change(changed_indexes, signed_radius)
-    return regenerate_autogoal(new_radius=new_radius, changed_indexes=changed_indexes)
+    return regenerate_autogoal(
+        new_radius=new_radius,
+        changed_indexes=changed_indexes,
+        new_signed_radius=signed_radius,
+    )
 
 
 def handle_concurrent_autogoal_radius_command(command_data):
@@ -489,6 +584,7 @@ def handle_concurrent_autogoal_command(command_data):
             selected_uav_ids,
             bearing_deg,
             safety_margin_m,
+            radii_by_id,
         ) = _parse_autogoal(msg_parts)
         if not selected_uav_ids:
             return False
@@ -501,6 +597,7 @@ def handle_concurrent_autogoal_command(command_data):
             selected_indexes,
             bearing_deg,
             safety_margin_m,
+            radii_by_id,
         )
         if ok:
             print(
@@ -537,6 +634,7 @@ def run_autogoal_command(data):
             selected_uav_ids,
             bearing_deg,
             safety_margin_m,
+            radii_by_id,
         ) = _parse_autogoal(msg_parts)
         selected_indexes = selected_swarm_indexes(selected_uav_ids)
         print(
@@ -553,6 +651,7 @@ def run_autogoal_command(data):
             selected_indexes,
             bearing_deg,
             safety_margin_m,
+            radii_by_id,
         )
         _plot_goal_tasks(selected_indexes, label="autogoal")
         return True

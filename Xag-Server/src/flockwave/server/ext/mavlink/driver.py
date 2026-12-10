@@ -1354,19 +1354,27 @@ class MAVLinkUAV(UAVBase):
         record = self._last_messages.get(int(type))
         return record.message if record else None
 
-    async def get_parameter(self, name: str, fetch: bool = False) -> float:
+    async def get_parameter(
+        self, name: str, fetch: bool = False, *, retries: Optional[int] = None
+    ) -> float:
         """Returns the value of a parameter from the UAV.
 
         Due to the nature of the MAVLink protocol, we will not be able to
         detect if a parameter does not exist as there will be no reply from
         the drone -- which is indistinguishable from a lost packet.
+
+        `retries`: resends after the first attempt (0.7 s each); `None` keeps
+        the driver default. A caller that must answer quickly passes a small
+        number and handles the TooSlowError.
         """
-        response = await self._get_parameter(name)
+        response = await self._get_parameter(name, retries=retries)
         return self._autopilot.decode_param_from_wire_representation(
             response.param_value, response.param_type
         )
 
-    async def _get_parameter(self, name: str) -> MAVLinkMessage:
+    async def _get_parameter(
+        self, name: str, *, retries: Optional[int] = None
+    ) -> MAVLinkMessage:
         """Retrieves the value of a parameter from the UAV and returns a
         MAVLink message encapsulating the name, index, value and type of
         the parameter.
@@ -1377,6 +1385,7 @@ class MAVLinkUAV(UAVBase):
             target=self,
             wait_for_response=spec.param_value(param_id=param_id),
             timeout=0.7,
+            retries=retries,
         )
 
     def get_version_info(self) -> VersionInfo:

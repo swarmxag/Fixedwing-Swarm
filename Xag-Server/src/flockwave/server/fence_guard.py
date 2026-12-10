@@ -115,18 +115,38 @@ def _num(value, fallback):
 
 
 def check_autogoal(gui_coords, num_uavs, radius_m, bearing_deg, safety_margin_m):
-    """Every loiter centre the swarm will lay out (one per UAV, along the bearing,
-    2*radius + margin apart) must be inside the fence, and so must the loiter
-    circle around it. gui_coords is the GUI's [[lon, lat]] (the operator's
-    single point)."""
+    """Every loiter centre the swarm will lay out (one per UAV, along the bearing)
+    must be inside the fence, and so must the loiter circle around it.
+    gui_coords is the GUI's [[lon, lat]] (the operator's single point).
+
+    radius_m: one radius for every UAV (centres 2*radius + margin apart), or a
+    list with each UAV's own radius in swarm slot order (the radii read from
+    the aircraft): then consecutive centres are r_k + r_k+1 + margin apart and
+    each circle is checked at its own radius."""
     if _outer is None:
         return None
     try:
         lat, lon = float(gui_coords[0][1]), float(gui_coords[0][0])
     except (TypeError, ValueError, IndexError, KeyError):
         return None  # malformed: leave it to the existing handler, as before
-    spacing = 2.0 * _num(radius_m, 0.0) + _num(safety_margin_m, 50.0)
     bearing = _num(bearing_deg, 90.0)
+    margin = _num(safety_margin_m, 50.0)
+    if isinstance(radius_m, (list, tuple)):
+        radii = [abs(_num(r, 0.0)) for r in radius_m] or [0.0]
+        centres, distance = [], 0.0
+        for i, r in enumerate(radii):
+            if i:
+                distance += radii[i - 1] + r + margin
+            centres.append((lat, lon) if i == 0 else _destination(lat, lon, bearing, distance))
+        refused = check_points(centres, "auto-goal")
+        for k, (centre, r) in enumerate(zip(centres, radii)):
+            if refused:
+                break
+            refused = check_loiter([centre], r, "auto-goal")
+            if refused:  # name the right point (check_loiter saw one)
+                refused = refused.replace("auto-goal point 1 ", "auto-goal point %d " % (k + 1), 1)
+        return refused
+    spacing = 2.0 * _num(radius_m, 0.0) + margin
     centres = [
         (lat, lon) if i == 0 else _destination(lat, lon, bearing, i * spacing)
         for i in range(max(1, int(num_uavs)))

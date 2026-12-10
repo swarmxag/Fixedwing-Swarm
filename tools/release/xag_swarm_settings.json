@@ -1,0 +1,36 @@
+{
+  "_help_1": "XAG Fixed-Wing Swarm settings. Edit this file, save, restart the launcher. No rebuild needed.",
+  "_help_2": "Relative paths are relative to this folder. Leave a value empty (\"\") to use the built-in default.",
+
+  "_help_role": "gcs = ground station PC (starts server + GUI; the server starts the swarm program). swarm_node = onboard computer / NUC (starts only the swarm program).",
+  "role": "gcs",
+
+  "_help_swarm_node_id": "swarm_node only: this computer's UAV number (1, 2, 3...). Must match its entry in swarm_nodes.json. Leave empty on the GCS.",
+  "swarm_node_id": "",
+
+  "_help_swarm_nodes_file": "GCS only: node table (UAV number -> onboard computer IP). This is where the master / node IPs live. Empty = Documents\\swarm_env\\swarm_nodes.json. If the file does not exist the server runs in legacy mode (swarm on this PC, 127.0.0.1).",
+  "swarm_nodes_file": "",
+
+  "_help_ports": "UDP ports the swarm program listens on. Must be the same on the GCS and every node (and match cmd_port / ctl_port in swarm_nodes.json).",
+  "swarm_cmd_port": 12008,
+  "swarm_ctl_port": 12002,
+
+  "_help_swarm_state_dir": "Where the swarm program keeps its journal and replica. Empty = Documents\\swarm_env.",
+  "swarm_state_dir": "",
+
+  "_help_delivery": "GCS command delivery tuning. Empty = defaults (0.25 s, 4 retries, 30 s).",
+  "swarm_ack_timeout_s": "",
+  "swarm_retries": "",
+  "swarm_recover_max_age_s": "",
+
+  "_help_server": "GCS only: server config file (map cache, MAVLink port 14550, terrain folder...). Edit that .jsonc file for server-side changes.",
+  "server_config": "server/etc/conf/skybrush-outdoor.jsonc",
+  "server_port": 5000,
+  "server_start_timeout_s": 60,
+
+  "_help_simulator_dir": "Folder with sim_launcher.exe and ArduPlane.exe. Empty = the simulator folder next to this file.",
+  "simulator_dir": "",
+
+  "_help_run_as_admin": "true = ask for administrator rights on start (only if your setup needs it).",
+  "run_as_admin": false
+}

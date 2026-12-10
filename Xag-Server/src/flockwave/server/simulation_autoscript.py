@@ -56,7 +56,7 @@ def simulation_exe(
         "--spacing",
         str(spacing),
         "--param-file",
-        "D:\Kamikaze-Fuze-GUI\simulator\default_params\quadplane.parm",
+        os.path.join(SIM_LAUNCHER_DIR, "default_params", "quadplane.parm"),
         "--home-lat",
         str(home_lat),
         "--home-lon",

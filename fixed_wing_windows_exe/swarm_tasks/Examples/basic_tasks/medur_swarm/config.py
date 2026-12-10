@@ -56,23 +56,13 @@ LINK_POSITION_WAIT_S = 3.0
 LINK_RECONNECT_TIMEOUT_S = 30
 LINK_RECONNECT_RETRY_S = 5.0
 
-HEARTBEAT_IP = [
-    "192.168.0.151",
-    "192.168.0.152",
-    "192.168.0.153",
-    "192.168.0.154",
-    "192.168.0.155",
-    "192.168.0.156",
-    "192.168.0.157",
-    "192.168.0.158",
-    "192.168.0.159",
-    "192.168.0.160",
-    "192.168.0.161",
-    "192.168.0.162",
-    "192.168.0.163",
-    "192.168.0.164",
-    "192.168.0.165",
-]
+# Pinged on promotion (sockets.CHECK_network_connection): a UAV whose IP does
+# not answer got a 1 s heartbeat timeout instead of 30 s. The old
+# 192.168.0.151-165 list is not used on any current network -- every ping
+# failed (~4 s each, before connecting) and every UAV then had only 1 s to send
+# a heartbeat. Empty: no pinging, every UAV gets the full 30 s
+# (state.heartbeat_ip_timeout); connections run in parallel.
+HEARTBEAT_IP = []
 
 # --- Coordinate conversion --------------------------------------------------
 

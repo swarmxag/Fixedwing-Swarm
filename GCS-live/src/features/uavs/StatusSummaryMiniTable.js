@@ -7,6 +7,10 @@ import StatusText from '@skybrush/mui-components/lib/StatusText';
 
 import MiniTable from '~/components/MiniTable';
 import {
+  FlightTimeLabel,
+  PreviousFlightTimeLabel,
+} from '~/features/flight-time/FlightTimeLabel';
+import {
   abbreviateGPSFixType,
   getFlightModeLabel,
   getSemanticsForFlightMode,
@@ -34,6 +38,7 @@ const StatusSummaryMiniTable = ({
   distance_from_home,
   bearing_from_home,
   dispatch,
+  uavId,
 }) => {
   const { lat, lon, amsl, ahl, agl } = position || {};
   const hasLocalPosition = localPosition && Array.isArray(localPosition);
@@ -140,14 +145,25 @@ const StatusSummaryMiniTable = ({
       formatNumberSafely(normalizeBearing(bearing_from_home), 2, '°', naText),
     ]);
   }
-  rows.push(['Heading', formatNumberSafely(heading, 1, '°', naText)], 'sep3', [
-    'Last seen',
-    lastUpdated ? (
-      <TimeAgo formatter={shortTimeAgoFormatter} date={lastUpdated} />
-    ) : (
-      naText
-    ),
-  ]);
+
+  rows.push(
+    ['Heading', formatNumberSafely(heading, 1, '°', naText)],
+    'sep3',
+    [
+      'Time in air',
+      <FlightTimeLabel key='timeInAir' showStatus uavId={uavId} />,
+    ],
+    ['Last flight', <PreviousFlightTimeLabel key='lastFlight' uavId={uavId} />],
+    'sep4',
+    [
+      'Last seen',
+      lastUpdated ? (
+        <TimeAgo formatter={shortTimeAgoFormatter} date={lastUpdated} />
+      ) : (
+        naText
+      ),
+    ]
+  );
 
   return <MiniTable items={rows} />;
 };
@@ -174,6 +190,7 @@ StatusSummaryMiniTable.propTypes = {
     ahl: PropTypes.number,
     agl: PropTypes.number,
   }),
+  uavId: PropTypes.string,
 };
 
 export default connect(
