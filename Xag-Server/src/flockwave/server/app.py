@@ -2930,4 +2930,135 @@ async def handleHomeLock(message: FlockwaveMessage, sender: Client, hub: Message
     return await app.upload_mission(message, sender)
 
 
+@app.message_hub.on("X-PLAN-MISSION")
+async def handle_plan_mission(
+    message: FlockwaveMessage, sender: Client, hub: MessageHub
+):
+    """Plan Mission panel: write / read / terrain-check the mission stored on
+    the flight controller. Never arms, changes mode or starts a mission.
+
+    action "upload": {"plans": {uav_id: [item, ...]}} -> per UAV: terrain
+        check, upload, read back and compare. A UAV that fails a check is not
+        written at all.
+    action "read":   {"uav_id": id} -> the UAV's current mission.
+    action "check":  {"plans": {...}} -> terrain problems only.
+    action "set_current": {"uav_ids": [...], "seq": n, "command": name} ->
+        Mission Planner's "Set WP" on each UAV (no mode change).
+    """
+    from . import mission_plan
+
+    response = app.message_hub.create_response_or_notification(
+        body={}, in_response_to=message
+    )
+    body = dict(message.body)
+    action = body.get("action")
+
+    async def one(uav_id, plan, write):
+        uav = app.find_uav_by_id(uav_id)
+        if uav is None:
+            return {"ok": False, "reason": "no_such_uav"}
+        try:
+            mission_plan.build_items(plan)  # validate before touching anything
+            problems = await mission_plan.check_terrain(uav, plan)
+            if problems:
+                return {"ok": False, "reason": "terrain", "detail": problems}
+            if not write:
+                return {"ok": True}
+            return await mission_plan.upload_and_verify(uav, plan)
+        except mission_plan.PlanError as e:
+            return {"ok": False, "reason": "invalid", "detail": str(e)}
+        except Exception as e:  # timeouts, refusals: report, never crash the hub
+            log.warning(f"[plan mission] UAV {uav_id}: {e!r}")
+            return {"ok": False, "reason": "error", "detail": str(e)}
+
+    if action in ("upload", "check"):
+        results = {}
+        for uav_id, plan in (body.get("plans") or {}).items():
+            results[uav_id] = await one(uav_id, plan or [], action == "upload")
+        response.body["result"] = results
+    elif action == "read":
+        uav = app.find_uav_by_id(body.get("uav_id"))
+        if uav is None:
+            response.body["error"] = "no such UAV"
+        else:
+            try:
+                response.body["result"] = await mission_plan.download(uav)
+            except Exception as e:
+                response.body["error"] = str(e)
+    elif action == "set_current":
+        results = {}
+        for uav_id in body.get("uav_ids") or []:
+            uav = app.find_uav_by_id(uav_id)
+            if uav is None:
+                results[uav_id] = {"ok": False, "reason": "no_such_uav"}
+                continue
+            try:
+                results[uav_id] = await mission_plan.set_current(
+                    uav, body.get("seq"), body.get("command")
+                )
+            except Exception as e:  # never crash the hub
+                log.warning(f"[plan mission] set current on UAV {uav_id}: {e!r}")
+                results[uav_id] = {"ok": False, "reason": "error", "detail": str(e)}
+        response.body["result"] = results
+    else:
+        response.body["error"] = f"unknown action {action!r}"
+    return response
+
+
+@app.message_hub.on("X-GUIDED-PLAN")
+async def handle_guided_plan(
+    message: FlockwaveMessage, sender: Client, hub: MessageHub
+):
+    """Plan Mission panel, guided mission (guided_plan.py): a stored list of
+    the ordinary swarm commands played one after another by the plan runner
+    next to the swarm program.
+
+    action "start":  {"items": [...], "uav_ids": [...]} -> validate, load,
+                     start. The GCS then sends its normal arm + X-UAV-TAKEOFF
+                     when the plan starts with TAKEOFF.
+    action "continue" | "skip" | "resume" | "abort" (abort = stop + RTL)
+    action "status"
+    """
+    import trio
+
+    from . import guided_plan, height_guard
+
+    response = app.message_hub.create_response_or_notification(
+        body={}, in_response_to=message
+    )
+    body = dict(message.body)
+    action = body.get("action")
+    try:
+        if action == "start":
+            result = await trio.to_thread.run_sync(
+                lambda: guided_plan.SERVICE.start(
+                    body.get("items") or [],
+                    body.get("uav_ids") or [],
+                    lambda ids: height_guard.check(ids, SWARM_ROUTER.master_snapshot()),
+                )
+            )
+            if result.get("ok"):
+                app.run_in_background(guided_plan.monitor, app, protected=True)
+        elif action in ("continue", "skip", "resume"):
+            result = await trio.to_thread.run_sync(
+                lambda: guided_plan.SERVICE.control(action)
+            )
+            if result.get("ok") and guided_plan.SERVICE.plan is not None:
+                app.run_in_background(guided_plan.monitor, app, protected=True)
+        elif action == "abort":
+            result = await guided_plan.abort_and_rtl(app)
+        elif action == "status":
+            await trio.to_thread.run_sync(guided_plan.SERVICE.poll)
+            result = guided_plan.SERVICE.snapshot()
+        else:
+            result = {"ok": False, "reason": f"unknown action {action!r}"}
+    except guided_plan.PlanError as e:
+        result = {"ok": False, "reason": str(e)}
+    except Exception as e:  # report, never crash the hub
+        log.warning(f"[guided plan] {action}: {e!r}")
+        result = {"ok": False, "reason": str(e)}
+    response.body["result"] = result
+    return response
+
+
 # ######################################################################## #

@@ -159,8 +159,8 @@ export const componentRegistry = {
     detachable: true,
   },
   vtol: {
-    component: views.VtolPanel,
-    label: 'Vtol Swarm Panel',
+    component: views.MissionPlanPanel,
+    label: 'Plan Mission',
     detachable: true,
   },
   targetcnf: {

@@ -288,7 +288,8 @@
     "swarm": "",
     "three-d-view": "3D View",
     "uav-details": "UAV details",
-    "uav-list": "UAVs"
+    "uav-list": "UAVs",
+    "vtol": "Plan Mission"
   },
   "weatherMiniList": {
     "compassDeclination": "Compass declination",

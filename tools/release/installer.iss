@@ -68,9 +68,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#LauncherExe}"; WorkingDir: 
 [Run]
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""XAG Swarm Server"" dir=in action=allow program=""{app}\server\operation_server.exe"" enable=yes"; Flags: runhidden; Tasks: firewall
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""XAG Swarm Program"" dir=in action=allow program=""{app}\swarm_server\medur_fixed_wing.exe"" enable=yes"; Flags: runhidden; Tasks: firewall
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""XAG Swarm Plan Runner"" dir=in action=allow program=""{app}\swarm_server\medur_plan_runner.exe"" enable=yes"; Flags: runhidden; Tasks: firewall
 Filename: "{app}\README.txt"; Description: "Open the user guide"; Flags: postinstall shellexec skipifsilent unchecked
 Filename: "{app}\{#LauncherExe}"; Description: "Start {#AppName} now"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""XAG Swarm Server"""; Flags: runhidden; RunOnceId: "fwserver"
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""XAG Swarm Program"""; Flags: runhidden; RunOnceId: "fwswarm"
+Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""XAG Swarm Plan Runner"""; Flags: runhidden; RunOnceId: "fwplanrunner"

@@ -62,6 +62,10 @@ import {
   TerrainUnsafeAreasLayer,
 } from './TerrainUnsafeAreas';
 import {
+  MissionPlanAddInteraction,
+  MissionPlanLayer,
+} from './MissionPlanLayer';
+import {
   getMapViewCenterPosition,
   getMapViewRotationAngle,
 } from '~/selectors/map';
@@ -736,6 +740,8 @@ class MapViewPresentation extends React.Component {
             <MapViewLayers onFeaturesModified={this._onFeaturesModified} />
             <TerrainUnsafeAreasLayer />
             <TerrainSafetySync />
+            <MissionPlanLayer />
+            <MissionPlanAddInteraction />
 
             <MapViewControls />
             <MapViewInteractions

@@ -9,16 +9,6 @@
  */
 (self["webpackChunk_skybrush_live"] = self["webpackChunk_skybrush_live"] || []).push([["three-d"],{
 
-/***/ "./assets/img/sphere-glow-hollow.png":
-/*!*******************************************!*\
-  !*** ./assets/img/sphere-glow-hollow.png ***!
-  \*******************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-eval("module.exports = __webpack_require__.p + \"26d3e659a86a41faa321.png\";\n\n//# sourceURL=webpack://@skybrush/live/./assets/img/sphere-glow-hollow.png?");
-
-/***/ }),
-
 /***/ "./src/aframe/components/deallocate.js":
 /*!*********************************************!*\
   !*** ./src/aframe/components/deallocate.js ***!
@@ -186,6 +176,16 @@ eval("__webpack_require__.r(__webpack_exports__);\n/* harmony export */ __webpac
 /***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 eval("__webpack_require__.r(__webpack_exports__);\n/* harmony export */ __webpack_require__.d(__webpack_exports__, {\n/* harmony export */   \"default\": () => (__WEBPACK_DEFAULT_EXPORT__)\n/* harmony export */ });\n/* harmony import */ var react_redux__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! react-redux */ \"./node_modules/react-redux/es/index.js\");\n/* harmony import */ var _features_uavs_selectors__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ~/features/uavs/selectors */ \"./src/features/uavs/selectors.js\");\n/* harmony import */ var _Trajectory__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./Trajectory */ \"./src/views/three-d/Trajectory.jsx\");\n\n\n\n/* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = ((0,react_redux__WEBPACK_IMPORTED_MODULE_0__.connect)(\n// mapStateToProps\nfunction (state, _ref) {\n  var uavId = _ref.uavId;\n  return {\n    points: uavId ? (0,_features_uavs_selectors__WEBPACK_IMPORTED_MODULE_1__.getTrajectoryPointsInFlatEarthCoordinatesByUavId)(state, uavId) : []\n  };\n})(_Trajectory__WEBPACK_IMPORTED_MODULE_2__[\"default\"]));\n\n//# sourceURL=webpack://@skybrush/live/./src/views/three-d/UAVTrajectory.jsx?");
+
+/***/ }),
+
+/***/ "./assets/img/sphere-glow-hollow.png":
+/*!*******************************************!*\
+  !*** ./assets/img/sphere-glow-hollow.png ***!
+  \*******************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+eval("module.exports = __webpack_require__.p + \"26d3e659a86a41faa321.png\";\n\n//# sourceURL=webpack://@skybrush/live/./assets/img/sphere-glow-hollow.png?");
 
 /***/ })
 

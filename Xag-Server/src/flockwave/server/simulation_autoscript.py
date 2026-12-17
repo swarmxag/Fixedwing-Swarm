@@ -10,7 +10,7 @@ simulation_process = None
 #                       ArduPlane.exe, etc.
 SIM_LAUNCHER_DIR = os.environ.get(
     "SIM_LAUNCHER_DIR",
-    r"D:\Kamikaze-Fuze-GUI\simulator",
+    r"D:\Swarm_Fixedwing_GCS\simulator",
 )
 
 # Per-vehicle SITL binary + --model flag, keyed by the lowercase value the

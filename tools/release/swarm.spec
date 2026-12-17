@@ -31,4 +31,19 @@ a = Analysis(
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="medur_fixed_wing",
           console=True, upx=False)
-coll = COLLECT(exe, a.binaries, a.datas, upx=False, name="swarm_server")
+
+# Guided plan runner: a separate program next to the swarm program (the server
+# starts swarm_server/medur_plan_runner.exe in single-laptop mode; the launcher
+# starts it on a swarm_node). Standard library only.
+r = Analysis(
+    [os.path.join(basic, "medur_plan_runner.py")],
+    pathex=[basic],
+    hiddenimports=["medur_plan_runner.runner", "medur_plan_runner.swarm_client"],
+    excludes=["tkinter", "FixTk", "_tkinter", "IPython", "pytest", "medur_plan_runner.tests"],
+    noarchive=False,
+)
+runner_exe = EXE(PYZ(r.pure), r.scripts, [], exclude_binaries=True, name="medur_plan_runner",
+                 console=True, upx=False)
+
+coll = COLLECT(exe, a.binaries, a.datas, runner_exe, r.binaries, r.datas,
+               upx=False, name="swarm_server")

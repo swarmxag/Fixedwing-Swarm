@@ -15,6 +15,9 @@
   "swarm_cmd_port": 12008,
   "swarm_ctl_port": 12002,
 
+  "_help_plan_runner_port": "UDP port of the guided plan runner (Plan Mission -> Guided). Must be the same on the GCS and every node. Empty = 12030.",
+  "plan_runner_port": 12030,
+
   "_help_swarm_state_dir": "Where the swarm program keeps its journal and replica. Empty = Documents\\swarm_env.",
   "swarm_state_dir": "",
 

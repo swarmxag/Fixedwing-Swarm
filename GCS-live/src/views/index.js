@@ -22,7 +22,7 @@ import StrikePanel from './stike';
 import CameraPanel from './camera';
 import SwarmPanel from './swarm';
 import SpareDronePanel from './spareDrone';
-import VtolPanel from './VTOL';
+import MissionPlanPanel from './mission-plan/MissionPlanPanel';
 import TargetCNF from './gimbalTarget';
 import AltitudeSettings from './altitudeSettings';
 import SimulatorPanel from './simulator';
@@ -48,7 +48,7 @@ const views = {
   CameraPanel,
   SwarmPanel,
   SpareDronePanel,
-  VtolPanel,
+  MissionPlanPanel,
   TargetCNF,
   AltitudeSettings,
   SimulatorPanel

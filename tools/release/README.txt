@@ -31,7 +31,8 @@ Default folder: C:\Xag FixedWing Swarm
   swarm_nodes.example.json      Example node table (see section 4).
   server\                       Ground-station server.
   gui\                          The GCS screen ("XAG Swarm GCS").
-  swarm_server\                 The swarm program (medur_fixed_wing.exe).
+  swarm_server\                 The swarm program (medur_fixed_wing.exe) and the
+                                guided plan runner (medur_plan_runner.exe).
   simulator\                    ArduPlane simulator for testing on the ground.
   terrain\                      Terrain data, downloaded automatically when needed.
 
@@ -106,6 +107,9 @@ A) ONE-LAPTOP MODE  (simplest; use this for simulation and bench tests)
   - The swarm program starts by itself when you press SET ORIGIN.
     A new window "medur_fixed_wing" opens.
   - This laptop is always the swarm master. Nothing to promote.
+  - Guided plans (Plan Mission -> Guided mission): the plan runner starts by
+    itself, in its own window "medur_plan_runner", when you press
+    START MISSION the first time.
 
 B) ONBOARD-COMPUTER MODE  (swarm runs on the UAVs' onboard computers)
 ---------------------------------------------------------------------
@@ -121,8 +125,10 @@ B) ONBOARD-COMPUTER MODE  (swarm runs on the UAVs' onboard computers)
            "role": "swarm_node",
            "swarm_node_id": "1"        (this computer's UAV number)
        and save.
-    3. Start the software. Only the swarm window opens (no GCS screen);
-       the node waits as STANDBY.
+    3. Start the software. The swarm window and the guided plan runner
+       window ("medur_plan_runner") open (no GCS screen); the node waits as
+       STANDBY. The plan runner only sends swarm commands while a guided
+       plan runs on the master; keep its window open.
 
   Then in the GCS:
     1. Press SET ORIGIN (the geofence is sent to every node).
@@ -200,6 +206,9 @@ A) xag_swarm_settings.json   (Start menu -> "Edit settings")
                          default Documents\swarm_env\swarm_nodes.json.
    swarm_cmd_port        Default 12008. Must be the SAME on every machine
    swarm_ctl_port        Default 12002. and in swarm_nodes.json.
+   plan_runner_port      Guided plan runner, default 12030. SAME on every
+                         machine. (Missing in a settings file from an older
+                         version = 12030, nothing to add.)
    swarm_state_dir       Where the swarm keeps its journal. "" = default.
    swarm_ack_timeout_s,
    swarm_retries,

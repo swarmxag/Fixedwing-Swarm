@@ -10,7 +10,7 @@ Layout (same idea as the copter release):
     README.txt                     operator guide (from tools/release/README.txt)
     VERSION.txt
     server/        operation_server.exe + server/etc/conf/*.jsonc (editable)
-    swarm_server/  medur_fixed_wing.exe
+    swarm_server/  medur_fixed_wing.exe + medur_plan_runner.exe (guided plans)
     gui/           GCS (Electron)
     simulator/     sim_launcher.exe, ArduPlane.exe, arducopter.exe, params
     terrain/       SRTM tile cache (filled at runtime)
@@ -130,6 +130,14 @@ def build_swarm(py):
     pyinstaller(py, os.path.join(TOOLS, "swarm.spec"), "swarm",
                 extra_env={"SWARM_SRC": SWARM_SRC,
                            "PYTHONPATH": os.pathsep.join([basic, SWARM_SRC])})
+    for exe in SWARM_EXES:
+        if not os.path.exists(os.path.join(BUILD, "dist", "swarm_server", exe)):
+            sys.exit("swarm build finished but swarm_server/%s is missing" % exe)
+    print("swarm_server contains:", ", ".join(SWARM_EXES))
+
+
+# The swarm program and the guided plan runner that sits next to it.
+SWARM_EXES = ("medur_fixed_wing.exe", "medur_plan_runner.exe")
 
 
 def build_gui():
@@ -207,6 +215,9 @@ def assemble(version, skipped):
             shutil.copytree(src, os.path.join(dst, item))
         else:
             shutil.copy2(src, dst)
+    for exe in SWARM_EXES:  # an older --skip swarm build has no plan runner
+        if not os.path.exists(os.path.join(dst, "swarm_server", exe)):
+            sys.exit("swarm_server/%s missing -- rebuild without --skip swarm" % exe)
     server_configs(os.path.join(dst, "server", "etc", "conf"))
     os.makedirs(os.path.join(dst, "terrain"), exist_ok=True)
     shutil.copy2(os.path.join(TOOLS, "xag_swarm_settings.json"), dst)

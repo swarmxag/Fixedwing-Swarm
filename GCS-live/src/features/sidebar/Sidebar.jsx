@@ -108,7 +108,7 @@ const Sidebar = ({ experimentalFeaturesEnabled, isOpen, t, workbench }) => (
         <Module
           id='vtol'
           icon={<SwarmIcon />}
-          label={'VTOL Swarm'}
+          label={'Plan Mission'}
           component='vtol'
         />
         <Module

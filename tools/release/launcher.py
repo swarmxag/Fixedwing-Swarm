@@ -6,7 +6,10 @@ to the programs as an environment variable; the server passes it on to the
 swarm program and the simulator it starts.
 
 role "gcs"        -> start server, wait until it listens, start the GUI
-role "swarm_node" -> start only the swarm program (onboard computer / NUC)
+                     (single-laptop mode: the server starts the swarm program,
+                     and the guided plan runner with the first guided plan)
+role "swarm_node" -> start the swarm program and the guided plan runner
+                     (onboard computer / NUC)
 """
 
 import ctypes
@@ -24,6 +27,7 @@ SETTINGS_FILE = os.path.join(ROOT, "xag_swarm_settings.json")
 
 SERVER_EXE = os.path.join(ROOT, "server", "operation_server.exe")
 SWARM_EXE = os.path.join(ROOT, "swarm_server", "medur_fixed_wing.exe")
+PLAN_RUNNER_EXE = os.path.join(ROOT, "swarm_server", "medur_plan_runner.exe")
 GUI_DIR = os.path.join(ROOT, "gui")
 
 # settings key -> environment variable it becomes (empty value = not set,
@@ -37,6 +41,7 @@ ENV_MAP = {
     "swarm_ack_timeout_s": "SWARM_ACK_TIMEOUT",
     "swarm_retries": "SWARM_RETRIES",
     "swarm_recover_max_age_s": "SWARM_RECOVER_MAX_AGE",
+    "plan_runner_port": "PLAN_RUNNER_PORT",
     "simulator_dir": "SIM_LAUNCHER_DIR",
 }
 
@@ -84,6 +89,7 @@ def build_env(settings):
         env[var] = value
     env.setdefault("SIM_LAUNCHER_DIR", os.path.join(ROOT, "simulator"))
     env["FIXED_WING_EXE"] = SWARM_EXE
+    env["PLAN_RUNNER_EXE"] = PLAN_RUNNER_EXE  # the server starts it in single-laptop mode
     env["XAG_RELEASE_DIR"] = ROOT
     return env
 
@@ -126,7 +132,7 @@ def main():
     version = open(os.path.join(ROOT, "VERSION.txt")).read().strip() \
         if os.path.exists(os.path.join(ROOT, "VERSION.txt")) else "dev"
     print("XAG Fixed-Wing Swarm %s  (role: %s)" % (version, settings.get("role", "gcs")))
-    for var in sorted(set(ENV_MAP.values()) | {"FIXED_WING_EXE"}):
+    for var in sorted(set(ENV_MAP.values()) | {"FIXED_WING_EXE", "PLAN_RUNNER_EXE"}):
         if var in env:
             print("  %-22s %s" % (var, env[var]))
 
@@ -135,6 +141,14 @@ def main():
             fail("Swarm program not found:\n%s" % SWARM_EXE)
         print("\nStarting swarm program (node %s)..." % env.get("SWARM_NODE_ID"))
         start([SWARM_EXE], os.path.dirname(SWARM_EXE), env)
+        # Guided plans: the GCS server reaches the master's runner on UDP
+        # PLAN_RUNNER_PORT. It only sends swarm commands while a plan runs.
+        if os.path.exists(PLAN_RUNNER_EXE):
+            print("Starting guided plan runner...")
+            start([PLAN_RUNNER_EXE], os.path.dirname(PLAN_RUNNER_EXE), env)
+        else:
+            print("WARNING: guided plan runner not found (%s) -- guided plans "
+                  "cannot run on this node." % PLAN_RUNNER_EXE)
         return
 
     if not os.path.exists(SERVER_EXE):

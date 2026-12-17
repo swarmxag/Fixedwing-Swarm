@@ -9,413 +9,6 @@
 /******/ (() => { // webpackBootstrap
 /******/ 	var __webpack_modules__ = ({
 
-/***/ "./assets/img/logo.png":
-/*!*****************************!*\
-  !*** ./assets/img/logo.png ***!
-  \*****************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"d0f3cd28c3f1c0e8fcf7.png\";\n\n//# sourceURL=webpack://@skybrush/live/./assets/img/logo.png?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff":
-/*!************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff ***!
-  \************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"3773ce56a59b40f5f732.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff2":
-/*!*************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff2 ***!
-  \*************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"231d8dc2259c709b9fcf.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff":
-/*!******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff ***!
-  \******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"3385da63583e873a9a7d.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff2":
-/*!*******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff2 ***!
-  \*******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"3a0b163345d21f46c484.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff":
-/*!************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff ***!
-  \************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"61a663c97c689e35d967.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff2":
-/*!*************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff2 ***!
-  \*************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"9901bbbcdcbad02db5d1.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff":
-/*!******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff ***!
-  \******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"7524332096c6c0d064d6.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff2":
-/*!*******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff2 ***!
-  \*******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"88554f89c61df6a4e807.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff":
-/*!************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff ***!
-  \************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"6adc7c31647b9e18bbb7.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff2":
-/*!*************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff2 ***!
-  \*************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"e885f8f3c22f1d8bf0f8.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff":
-/*!******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff ***!
-  \******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"bab5921ebebfb247effe.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff2":
-/*!*******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff2 ***!
-  \*******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"476fc54bdd80f758b403.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff":
-/*!************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff ***!
-  \************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"a25b24ae2f4e8d9d1ae0.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff2":
-/*!*************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff2 ***!
-  \*************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"d9506f36795a08de33aa.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff":
-/*!******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff ***!
-  \******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"7ea80d863f9ea7fce011.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff2":
-/*!*******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff2 ***!
-  \*******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"203fb706a6af662c7825.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff":
-/*!************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff ***!
-  \************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"be30c0599c9bc2579e7b.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff2":
-/*!*************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff2 ***!
-  \*************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"5b5e9b66c7d7a36666ba.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff":
-/*!******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff ***!
-  \******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"6086364e458120892cee.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff2":
-/*!*******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff2 ***!
-  \*******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"6a87a4ecdb7163b30a29.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff":
-/*!************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff ***!
-  \************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"1e8b0924715e41dfb732.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff2":
-/*!*************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff2 ***!
-  \*************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"ecdd56b85d653ab31659.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff":
-/*!******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff ***!
-  \******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"aebb3b19f57cdca793da.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff2":
-/*!*******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff2 ***!
-  \*******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"7561fe96453b97d00bf5.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff":
-/*!************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff ***!
-  \************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"c02977de162d598cec8f.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff2":
-/*!*************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff2 ***!
-  \*************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"7dd49ebd00e4fdf9279d.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff":
-/*!******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff ***!
-  \******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"0802094e589562f558dc.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff2":
-/*!*******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff2 ***!
-  \*******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"0be63534599fc668f14b.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff":
-/*!************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff ***!
-  \************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"44c0059fac35e8f2b32b.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff2":
-/*!*************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff2 ***!
-  \*************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"d819665f46b8e13fa15c.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff":
-/*!******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff ***!
-  \******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"32bfbce2f06e6357d8a2.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff2":
-/*!*******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff2 ***!
-  \*******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"d5010b2e989d38f1e7b5.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff":
-/*!************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff ***!
-  \************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"42b1ee37e02a2a61f68c.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff2":
-/*!*************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff2 ***!
-  \*************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"2e98c06aae106654e9c6.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff2?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff":
-/*!******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff ***!
-  \******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"05f104ba227dcad04218.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff?");
-
-/***/ }),
-
-/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff2":
-/*!*******************************************************************************!*\
-  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff2 ***!
-  \*******************************************************************************/
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-"use strict";
-eval("module.exports = __webpack_require__.p + \"b0ef5a726ed21cbd94b7.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff2?");
-
-/***/ }),
-
 /***/ "./node_modules/@fvilers/disable-react-devtools/helpers.js":
 /*!*****************************************************************!*\
   !*** ./node_modules/@fvilers/disable-react-devtools/helpers.js ***!
@@ -883,6 +476,413 @@ eval("__webpack_require__.r(__webpack_exports__);\n/* harmony export */ __webpac
 /***/ ((module) => {
 
 eval("/**\n * This file automatically generated from `pre-publish.js`.\n * Do not manually edit.\n */\n\nmodule.exports = {\n  \"area\": true,\n  \"base\": true,\n  \"br\": true,\n  \"col\": true,\n  \"embed\": true,\n  \"hr\": true,\n  \"img\": true,\n  \"input\": true,\n  \"link\": true,\n  \"meta\": true,\n  \"param\": true,\n  \"source\": true,\n  \"track\": true,\n  \"wbr\": true\n};\n\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/void-elements/index.js?");
+
+/***/ }),
+
+/***/ "./assets/img/logo.png":
+/*!*****************************!*\
+  !*** ./assets/img/logo.png ***!
+  \*****************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"d0f3cd28c3f1c0e8fcf7.png\";\n\n//# sourceURL=webpack://@skybrush/live/./assets/img/logo.png?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff":
+/*!************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff ***!
+  \************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"3773ce56a59b40f5f732.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff2":
+/*!*************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff2 ***!
+  \*************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"231d8dc2259c709b9fcf.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-100.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff":
+/*!******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff ***!
+  \******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"3385da63583e873a9a7d.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff2":
+/*!*******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff2 ***!
+  \*******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"3a0b163345d21f46c484.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-100italic.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff":
+/*!************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff ***!
+  \************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"61a663c97c689e35d967.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff2":
+/*!*************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff2 ***!
+  \*************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"9901bbbcdcbad02db5d1.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-200.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff":
+/*!******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff ***!
+  \******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"7524332096c6c0d064d6.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff2":
+/*!*******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff2 ***!
+  \*******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"88554f89c61df6a4e807.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-200italic.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff":
+/*!************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff ***!
+  \************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"6adc7c31647b9e18bbb7.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff2":
+/*!*************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff2 ***!
+  \*************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"e885f8f3c22f1d8bf0f8.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-300.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff":
+/*!******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff ***!
+  \******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"bab5921ebebfb247effe.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff2":
+/*!*******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff2 ***!
+  \*******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"476fc54bdd80f758b403.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-300italic.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff":
+/*!************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff ***!
+  \************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"a25b24ae2f4e8d9d1ae0.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff2":
+/*!*************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff2 ***!
+  \*************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"d9506f36795a08de33aa.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-400.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff":
+/*!******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff ***!
+  \******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"7ea80d863f9ea7fce011.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff2":
+/*!*******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff2 ***!
+  \*******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"203fb706a6af662c7825.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-400italic.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff":
+/*!************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff ***!
+  \************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"be30c0599c9bc2579e7b.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff2":
+/*!*************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff2 ***!
+  \*************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"5b5e9b66c7d7a36666ba.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-500.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff":
+/*!******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff ***!
+  \******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"6086364e458120892cee.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff2":
+/*!*******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff2 ***!
+  \*******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"6a87a4ecdb7163b30a29.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-500italic.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff":
+/*!************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff ***!
+  \************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"1e8b0924715e41dfb732.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff2":
+/*!*************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff2 ***!
+  \*************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"ecdd56b85d653ab31659.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-600.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff":
+/*!******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff ***!
+  \******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"aebb3b19f57cdca793da.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff2":
+/*!*******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff2 ***!
+  \*******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"7561fe96453b97d00bf5.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-600italic.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff":
+/*!************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff ***!
+  \************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"c02977de162d598cec8f.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff2":
+/*!*************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff2 ***!
+  \*************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"7dd49ebd00e4fdf9279d.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-700.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff":
+/*!******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff ***!
+  \******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"0802094e589562f558dc.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff2":
+/*!*******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff2 ***!
+  \*******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"0be63534599fc668f14b.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-700italic.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff":
+/*!************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff ***!
+  \************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"44c0059fac35e8f2b32b.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff2":
+/*!*************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff2 ***!
+  \*************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"d819665f46b8e13fa15c.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-800.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff":
+/*!******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff ***!
+  \******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"32bfbce2f06e6357d8a2.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff2":
+/*!*******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff2 ***!
+  \*******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"d5010b2e989d38f1e7b5.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-800italic.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff":
+/*!************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff ***!
+  \************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"42b1ee37e02a2a61f68c.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff2":
+/*!*************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff2 ***!
+  \*************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"2e98c06aae106654e9c6.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-900.woff2?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff":
+/*!******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff ***!
+  \******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"05f104ba227dcad04218.woff\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff?");
+
+/***/ }),
+
+/***/ "./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff2":
+/*!*******************************************************************************!*\
+  !*** ./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff2 ***!
+  \*******************************************************************************/
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+"use strict";
+eval("module.exports = __webpack_require__.p + \"b0ef5a726ed21cbd94b7.woff2\";\n\n//# sourceURL=webpack://@skybrush/live/./node_modules/typeface-fira-sans/files/fira-sans-latin-900italic.woff2?");
 
 /***/ }),
 
@@ -4325,7 +4325,7 @@ eval("__webpack_require__.r(__webpack_exports__);\n/* harmony export */ __webpac
 /***/ ((module) => {
 
 "use strict";
-eval("module.exports = /*#__PURE__*/JSON.parse('{\"\":\"\",\"ConnectionStatusMiniList\":{\"noConnections\":\"This server uses no connections.\",\"useSecondaryChannel\":\"Use secondary channel\"},\"DrawingToolbar\":{\"addMarker\":\"Add marker\",\"cutHole\":\"Cut hole into polygon\",\"distance\":\"Distance\",\"drawCircle\":\"Draw circle\",\"drawPath\":\"Draw path\",\"drawPolygon\":\"Draw polygon\",\"drawRectangle\":\"Draw rectangle\",\"editFeature\":\"Edit feature\",\"select\":\"Select\",\"zoom\":\"Zoom\"},\"OnboardPreflightChecksDialog\":{\"noError\":\"None of the UAVs indicated an error.\",\"passed\":\"Onboard preflight checks passed.\",\"signOffOn\":\"Sign off on onboard preflight checks\"},\"RTKStatusMiniList\":{\"satelliteCount\":\"Satellite count\",\"surveyInProgress\":\"Survey in progress...\",\"surveyNo\":\"No survey in progress\",\"surveySuccesful\":\"Survey successful\"},\"UAVOpButtonGrp\":{\"armMotors\":\"Arm motors\",\"disarmMotors\":\"Disarm motors\",\"flashLights\":\"Flash lights\",\"land\":\"Land\",\"positionHold\":\"Position hold\",\"powerOff\":\"Power off\",\"powerOn\":\"Power on\",\"properties\":\"Properties\",\"reboot\":\"Reboot\",\"removeItemsMarkedGone\":\"Remove items marked as gone\",\"removeSelectedItems\":\"Remove selected items\",\"returnToHome\":\"Return to home\",\"sleep\":\"Sleep\",\"takeOff\":\"Takeoff\"},\"UAVStatus\":{\"noConnected\":\"There are no connected UAVs at the moment\"},\"alerts\":{\"acknowledgeAlerts\":\"Click to acknowledge alerts\",\"clickToMute\":\"Click to mute audible alerts.\",\"muted\":\"Audible alerts are muted. Click to unmute.\"},\"altitudeSummaryButton\":{\"clickToChange\":\"Click to change to {{altitudeType}}.\",\"showingCurrent\":\"Showing maximum and minimum {{altitudeType}}.\"},\"authentication\":\"Authentication\",\"batteryStatusHeaderButton\":\"Showing average and minimum charge levels.\",\"broadcastButton\":{\"disable\":\"Disable broadcast\",\"enable\":\"Enable broadcast for {{time}} seconds\"},\"fieldNotesPanel\":{\"exportNotesAsFile\":\"Export notes as Markdown file\"},\"fitAllFeaturesButton\":{\"fitAllDrones\":\"Fit all drones\",\"fitAllFeatures\":\"Fit all features\"},\"fullScreen\":{\"exit\":\"Exit full screen mode\",\"on\":\"Full screen mode\"},\"geofence\":{\"statusText\":{\"automatic\":\"Automatic geofence in use\",\"error\":\"Show area lies outside the geofence\",\"manual\":\"Manual geofence in use\",\"no\":\"No geofence defined yet\"}},\"geofenceDialog\":{\"apply\":\"Apply\",\"clear\":\"Clear current fence\",\"close\":\"Close\",\"fenceAction\":\"Fence action\",\"fenceActionHelperText\":\"Support for these options depends on the drones themselves; not all options are supported by all drones.\",\"fenceActionLabel\":\"Primary fence action\",\"horizontal\":\"Horizontal\",\"maxAltitude\":\"Max altitude\",\"maxDistance\":\"Max distance\",\"maxVertexCount\":\"Maximum vertex count\",\"proposedLimits\":\"Proposed limits for current mission\",\"safetyMargins\":\"Safety margins\",\"simplifyPolygon\":\"Simplify polygon\",\"title\":\"Geofence settings\",\"vertexCountReduction\":\"Vertex count reduction\",\"vertical\":\"Vertical\"},\"help\":\"Help\",\"lightControl\":{\"fromGCS\":\"Lights controlled from GCS\",\"notConnected\":\"Not connected to server\",\"notFromGCS\":\"Lights not controlled from GCS\"},\"map\":{\"resetRotation\":\"Reset rotation\"},\"mappingToggleButton\":{\"sortByMissionID\":\"Sort by mission IDs\"},\"notifications\":{\"connectedToSkybrushServer\":\"Connected to XAG Server\"},\"preferences\":\"Preferences\",\"safetyDialog\":{\"geofenceTab\":{\"apply\":\"Apply\",\"clear\":\"Clear current fence\",\"close\":\"Close\",\"errors\":{\"distance\":\"Could not calculate distance\",\"height\":\"Could not calculate height\"},\"fenceAction\":\"Fence action\",\"fenceActionHelperText\":\"Support for these options depends on the drones themselves; not all options are supported by all drones.\",\"fenceActionLabel\":\"Primary fence action\",\"horizontal\":\"Horizontal\",\"maxAltitude\":\"Max altitude\",\"maxDistance\":\"Max distance\",\"maxVertexCount\":\"Maximum vertex count\",\"proposedLimits\":\"Proposed limits for current mission\",\"safetyMargins\":\"Safety margins\",\"simplifyPolygon\":\"Simplify polygon\",\"vertexCountReduction\":\"Vertex count reduction\",\"vertical\":\"Vertical\"},\"title\":\"Safety\"},\"serverConnectionStatus\":{\"clockSkew\":\"Clock skew\",\"clocksSync\":\"Clocks synchronized\",\"connected\":\"Connected\",\"connecting\":\"Connection in progress...\",\"disconnected\":\"Disconnected from server\",\"disconnecting\":\"Disconnection in progress...\",\"roundTripTime\":\"Round-trip time\",\"unknownState\":\"Unknown state\",\"version\":\"Server version\"},\"settings\":{\"display\":{\"coordinateFormat\":\"Coordinate format\",\"enableExperimentalFeatures\":\"Enable experimental features (advanced)\",\"flatEarthCoordinateSystem\":\"Flat Earth coordinate system\",\"hideInactiveSegmentsOnDarkLCD\":\"Enhance contrast on dark mode LCD clocks\",\"homeLocations\":\"Home locations on map\",\"language\":\"Language\",\"mapOrigin\":\"Map origin\",\"mapWidgets\":\"Map widgets\",\"miscellaneous\":\"Miscellaneous\",\"operationModes\":\"Operation modes\",\"optimizeForSingleUAV\":\"Optimize the interface for single UAV operation\",\"optimizeUIForTouch\":\"Optimize the interface for touchscreen devices\",\"showHomeLocations\":\"Show home location of all UAVs\",\"showMouseCoordinates\":\"Show mouse coordinates\",\"showScaleLine\":\"Show scale line\"},\"tabs\":{\"apiKeys\":\"API keys\",\"display\":\"Display\",\"preflight\":\"Preflight\",\"server\":\"Server\",\"threeDView\":\"3D View\",\"uavs\":\"UAVs\"},\"threeDView\":{\"1x1\":\"10x10 meters\",\"2x2\":\"20x20 meters\",\"auto\":\"Automatic\",\"dark\":\"Dark\",\"environment\":\"Environment\",\"grid\":\"Grid\",\"indoor\":\"Indoor\",\"light\":\"Light\",\"lighting\":\"Lighting\",\"none\":\"No grid\",\"outdoor\":\"Outdoor\",\"rendering\":\"Rendering\",\"scenery\":\"Scenery\",\"showAxes\":\"Show coordinate system axes\",\"showHomePositions\":\"Show home positions\",\"showLandingPositions\":\"Show landing positions\",\"showStatistics\":\"Show rendering statistics (advanced)\",\"showTrajectoriesOfSelection\":\"Show trajectories of selected UAVs\"},\"uavs\":{\"batteryDisplayStyle\":\"Battery display style\",\"cellCount\":\"Cell count\",\"criticalTreshold\":\"Critical threshold\",\"defaultBatterySettings\":\"Default battery settings\",\"desiredHeadingAccuracy\":\"Desired heading accuracy\",\"desiredPlacementAccuracy\":\"Desired placement accuracy\",\"forget\":\"Forget unseen drones after\",\"fullCharge\":\"Full charge\",\"gone\":\"Mark drones as gone after\",\"lowTreshold\":\"Low threshold\",\"missionSetup\":\"Mission setup\",\"missionSetupDescription\":\"Used before multi-drone missions to check whether each drone is at its prescribed takeoff position and is facing the right direction.\",\"warn\":\"Warn about drones not seen for at least\"}},\"show\":{\"authorizationReq\":\"Authorization required before takeoff\",\"authorizeTheStart\":\"Authorize start of show\",\"authorized\":\"Show authorized to start\",\"chooseStartTime\":\"Choose start time\",\"chooseStartTimeNotSet\":\"Not set yet\",\"clear\":\"Clear loaded show\",\"clock\":\"Show clock:\",\"dronePlacementApproved\":\"Drone placement approved\",\"dronePlacementCheck\":\"Checking drone placement…\",\"dronePlacementError\":\"Error in drone placement\",\"dronePlacementPartial\":\"Partial drone placement approved\",\"fromCloud\":\"Load show from cloud\",\"indoor\":\"Indoor\",\"loading\":\"Please wait, loading show file…\",\"manualPreflightChecks\":\"Manual preflight checks\",\"noFileLoaded\":\"Select Inital mission\",\"onboardPreflightChecks\":\"Onboard preflight checks\",\"outdoor\":{\"invalidAltitudeReference\":\"Outdoor, invalid altitude reference\",\"relativeToAMSL\":\"Outdoor, relative to {{altitude}}m AMSL\",\"relativeToHome\":\"Outdoor, relative to home\",\"unknownAltitudeReference\":\"Outdoor, unknown altitude reference\"},\"placementAccuracy\":\"Placement accuracy ≤ {{distance}}\",\"reload\":\"Reload show\",\"revokeAuthorization\":\"Click here to revoke authorization\",\"selectFile\":\"Click to Select runway for initial mission\",\"setupEnvironment\":\"Setup environment\",\"setupGeofence\":\"Setup geofence\",\"setupTakeoffArea\":\"Setup takeoff area\",\"startMethod\":{\"AUTO\":\"Show will start automatically\",\"RC\":\"Use the switch on your RC to start\"},\"startTimeNotSet\":\"Start time not set yet\",\"startsAt\":\"Starts at {{time}}\",\"takeOffMore\":\"{{quantity}} drones will take off automatically\",\"takeOffNoPosition\":\"No position yet for at least one drone\",\"takeOffOne\":\"One drone will take off automatically\",\"takeOffPlace\":\"Place the drones in the takeoff area\",\"unknown\":\"Unknown\",\"unknownStartMode\":\"This show uses an unknown start mode\",\"uploadShowData\":\"Upload show data\",\"uploadShowDataLoading\":\"Please wait, uploading…\",\"uploadShowDataStart\":\"Click here to start the upload process\"},\"sidebar\":{\"missionType\":\"Mission type: ({{missionType}})\"},\"toolbox\":{\"averagingInProgress\":\"{{number}} in progress\",\"coordinateAveraging\":\"Coordinate averaging\",\"licenseInfo\":\"License info\",\"offlineMaps\":\"Offline maps\",\"paramUpload\":\"Parameter upload\",\"tooltip\":\"Toolbox\",\"uploadInProgress\":\"Upload in progress\"},\"view\":{\"beacon-list\":\"Beacons\",\"camera\":\"Camera\",\"dock-list\":\"Docks\",\"feature-list\":\"Features\",\"field-notes\":\"Field notes\",\"layer-list\":\"Layers\",\"lcd-clock-panel\":\"Clocks\",\"light-control\":\"Light control\",\"log-panel\":\"Event log\",\"map\":\"Map\",\"mission-editor\":\"Mission editor\",\"saved-location-list\":\"Locations\",\"show-control\":\"Show control\",\"strike\":\"Strike panel\",\"swarm\":\"\",\"three-d-view\":\"3D View\",\"uav-details\":\"UAV details\",\"uav-list\":\"UAVs\"},\"weatherMiniList\":{\"compassDeclination\":\"Compass declination\",\"kpIndex\":\"Kp index\",\"lastUpdate\":\"Last update\",\"noWeatherInfo\":\"No weather information on this day\",\"refreshing\":\"Refreshing...\",\"sunrise\":\"Sunrise\",\"sunset\":\"Sunset\",\"timezone\":\"Timezone\",\"utcOffset\":\"UTC offset\"}}');\n\n//# sourceURL=webpack://@skybrush/live/./src/i18n/en.json?");
+eval("module.exports = /*#__PURE__*/JSON.parse('{\"\":\"\",\"ConnectionStatusMiniList\":{\"noConnections\":\"This server uses no connections.\",\"useSecondaryChannel\":\"Use secondary channel\"},\"DrawingToolbar\":{\"addMarker\":\"Add marker\",\"cutHole\":\"Cut hole into polygon\",\"distance\":\"Distance\",\"drawCircle\":\"Draw circle\",\"drawPath\":\"Draw path\",\"drawPolygon\":\"Draw polygon\",\"drawRectangle\":\"Draw rectangle\",\"editFeature\":\"Edit feature\",\"select\":\"Select\",\"zoom\":\"Zoom\"},\"OnboardPreflightChecksDialog\":{\"noError\":\"None of the UAVs indicated an error.\",\"passed\":\"Onboard preflight checks passed.\",\"signOffOn\":\"Sign off on onboard preflight checks\"},\"RTKStatusMiniList\":{\"satelliteCount\":\"Satellite count\",\"surveyInProgress\":\"Survey in progress...\",\"surveyNo\":\"No survey in progress\",\"surveySuccesful\":\"Survey successful\"},\"UAVOpButtonGrp\":{\"armMotors\":\"Arm motors\",\"disarmMotors\":\"Disarm motors\",\"flashLights\":\"Flash lights\",\"land\":\"Land\",\"positionHold\":\"Position hold\",\"powerOff\":\"Power off\",\"powerOn\":\"Power on\",\"properties\":\"Properties\",\"reboot\":\"Reboot\",\"removeItemsMarkedGone\":\"Remove items marked as gone\",\"removeSelectedItems\":\"Remove selected items\",\"returnToHome\":\"Return to home\",\"sleep\":\"Sleep\",\"takeOff\":\"Takeoff\"},\"UAVStatus\":{\"noConnected\":\"There are no connected UAVs at the moment\"},\"alerts\":{\"acknowledgeAlerts\":\"Click to acknowledge alerts\",\"clickToMute\":\"Click to mute audible alerts.\",\"muted\":\"Audible alerts are muted. Click to unmute.\"},\"altitudeSummaryButton\":{\"clickToChange\":\"Click to change to {{altitudeType}}.\",\"showingCurrent\":\"Showing maximum and minimum {{altitudeType}}.\"},\"authentication\":\"Authentication\",\"batteryStatusHeaderButton\":\"Showing average and minimum charge levels.\",\"broadcastButton\":{\"disable\":\"Disable broadcast\",\"enable\":\"Enable broadcast for {{time}} seconds\"},\"fieldNotesPanel\":{\"exportNotesAsFile\":\"Export notes as Markdown file\"},\"fitAllFeaturesButton\":{\"fitAllDrones\":\"Fit all drones\",\"fitAllFeatures\":\"Fit all features\"},\"fullScreen\":{\"exit\":\"Exit full screen mode\",\"on\":\"Full screen mode\"},\"geofence\":{\"statusText\":{\"automatic\":\"Automatic geofence in use\",\"error\":\"Show area lies outside the geofence\",\"manual\":\"Manual geofence in use\",\"no\":\"No geofence defined yet\"}},\"geofenceDialog\":{\"apply\":\"Apply\",\"clear\":\"Clear current fence\",\"close\":\"Close\",\"fenceAction\":\"Fence action\",\"fenceActionHelperText\":\"Support for these options depends on the drones themselves; not all options are supported by all drones.\",\"fenceActionLabel\":\"Primary fence action\",\"horizontal\":\"Horizontal\",\"maxAltitude\":\"Max altitude\",\"maxDistance\":\"Max distance\",\"maxVertexCount\":\"Maximum vertex count\",\"proposedLimits\":\"Proposed limits for current mission\",\"safetyMargins\":\"Safety margins\",\"simplifyPolygon\":\"Simplify polygon\",\"title\":\"Geofence settings\",\"vertexCountReduction\":\"Vertex count reduction\",\"vertical\":\"Vertical\"},\"help\":\"Help\",\"lightControl\":{\"fromGCS\":\"Lights controlled from GCS\",\"notConnected\":\"Not connected to server\",\"notFromGCS\":\"Lights not controlled from GCS\"},\"map\":{\"resetRotation\":\"Reset rotation\"},\"mappingToggleButton\":{\"sortByMissionID\":\"Sort by mission IDs\"},\"notifications\":{\"connectedToSkybrushServer\":\"Connected to XAG Server\"},\"preferences\":\"Preferences\",\"safetyDialog\":{\"geofenceTab\":{\"apply\":\"Apply\",\"clear\":\"Clear current fence\",\"close\":\"Close\",\"errors\":{\"distance\":\"Could not calculate distance\",\"height\":\"Could not calculate height\"},\"fenceAction\":\"Fence action\",\"fenceActionHelperText\":\"Support for these options depends on the drones themselves; not all options are supported by all drones.\",\"fenceActionLabel\":\"Primary fence action\",\"horizontal\":\"Horizontal\",\"maxAltitude\":\"Max altitude\",\"maxDistance\":\"Max distance\",\"maxVertexCount\":\"Maximum vertex count\",\"proposedLimits\":\"Proposed limits for current mission\",\"safetyMargins\":\"Safety margins\",\"simplifyPolygon\":\"Simplify polygon\",\"vertexCountReduction\":\"Vertex count reduction\",\"vertical\":\"Vertical\"},\"title\":\"Safety\"},\"serverConnectionStatus\":{\"clockSkew\":\"Clock skew\",\"clocksSync\":\"Clocks synchronized\",\"connected\":\"Connected\",\"connecting\":\"Connection in progress...\",\"disconnected\":\"Disconnected from server\",\"disconnecting\":\"Disconnection in progress...\",\"roundTripTime\":\"Round-trip time\",\"unknownState\":\"Unknown state\",\"version\":\"Server version\"},\"settings\":{\"display\":{\"coordinateFormat\":\"Coordinate format\",\"enableExperimentalFeatures\":\"Enable experimental features (advanced)\",\"flatEarthCoordinateSystem\":\"Flat Earth coordinate system\",\"hideInactiveSegmentsOnDarkLCD\":\"Enhance contrast on dark mode LCD clocks\",\"homeLocations\":\"Home locations on map\",\"language\":\"Language\",\"mapOrigin\":\"Map origin\",\"mapWidgets\":\"Map widgets\",\"miscellaneous\":\"Miscellaneous\",\"operationModes\":\"Operation modes\",\"optimizeForSingleUAV\":\"Optimize the interface for single UAV operation\",\"optimizeUIForTouch\":\"Optimize the interface for touchscreen devices\",\"showHomeLocations\":\"Show home location of all UAVs\",\"showMouseCoordinates\":\"Show mouse coordinates\",\"showScaleLine\":\"Show scale line\"},\"tabs\":{\"apiKeys\":\"API keys\",\"display\":\"Display\",\"preflight\":\"Preflight\",\"server\":\"Server\",\"threeDView\":\"3D View\",\"uavs\":\"UAVs\"},\"threeDView\":{\"1x1\":\"10x10 meters\",\"2x2\":\"20x20 meters\",\"auto\":\"Automatic\",\"dark\":\"Dark\",\"environment\":\"Environment\",\"grid\":\"Grid\",\"indoor\":\"Indoor\",\"light\":\"Light\",\"lighting\":\"Lighting\",\"none\":\"No grid\",\"outdoor\":\"Outdoor\",\"rendering\":\"Rendering\",\"scenery\":\"Scenery\",\"showAxes\":\"Show coordinate system axes\",\"showHomePositions\":\"Show home positions\",\"showLandingPositions\":\"Show landing positions\",\"showStatistics\":\"Show rendering statistics (advanced)\",\"showTrajectoriesOfSelection\":\"Show trajectories of selected UAVs\"},\"uavs\":{\"batteryDisplayStyle\":\"Battery display style\",\"cellCount\":\"Cell count\",\"criticalTreshold\":\"Critical threshold\",\"defaultBatterySettings\":\"Default battery settings\",\"desiredHeadingAccuracy\":\"Desired heading accuracy\",\"desiredPlacementAccuracy\":\"Desired placement accuracy\",\"forget\":\"Forget unseen drones after\",\"fullCharge\":\"Full charge\",\"gone\":\"Mark drones as gone after\",\"lowTreshold\":\"Low threshold\",\"missionSetup\":\"Mission setup\",\"missionSetupDescription\":\"Used before multi-drone missions to check whether each drone is at its prescribed takeoff position and is facing the right direction.\",\"warn\":\"Warn about drones not seen for at least\"}},\"show\":{\"authorizationReq\":\"Authorization required before takeoff\",\"authorizeTheStart\":\"Authorize start of show\",\"authorized\":\"Show authorized to start\",\"chooseStartTime\":\"Choose start time\",\"chooseStartTimeNotSet\":\"Not set yet\",\"clear\":\"Clear loaded show\",\"clock\":\"Show clock:\",\"dronePlacementApproved\":\"Drone placement approved\",\"dronePlacementCheck\":\"Checking drone placement…\",\"dronePlacementError\":\"Error in drone placement\",\"dronePlacementPartial\":\"Partial drone placement approved\",\"fromCloud\":\"Load show from cloud\",\"indoor\":\"Indoor\",\"loading\":\"Please wait, loading show file…\",\"manualPreflightChecks\":\"Manual preflight checks\",\"noFileLoaded\":\"Select Inital mission\",\"onboardPreflightChecks\":\"Onboard preflight checks\",\"outdoor\":{\"invalidAltitudeReference\":\"Outdoor, invalid altitude reference\",\"relativeToAMSL\":\"Outdoor, relative to {{altitude}}m AMSL\",\"relativeToHome\":\"Outdoor, relative to home\",\"unknownAltitudeReference\":\"Outdoor, unknown altitude reference\"},\"placementAccuracy\":\"Placement accuracy ≤ {{distance}}\",\"reload\":\"Reload show\",\"revokeAuthorization\":\"Click here to revoke authorization\",\"selectFile\":\"Click to Select runway for initial mission\",\"setupEnvironment\":\"Setup environment\",\"setupGeofence\":\"Setup geofence\",\"setupTakeoffArea\":\"Setup takeoff area\",\"startMethod\":{\"AUTO\":\"Show will start automatically\",\"RC\":\"Use the switch on your RC to start\"},\"startTimeNotSet\":\"Start time not set yet\",\"startsAt\":\"Starts at {{time}}\",\"takeOffMore\":\"{{quantity}} drones will take off automatically\",\"takeOffNoPosition\":\"No position yet for at least one drone\",\"takeOffOne\":\"One drone will take off automatically\",\"takeOffPlace\":\"Place the drones in the takeoff area\",\"unknown\":\"Unknown\",\"unknownStartMode\":\"This show uses an unknown start mode\",\"uploadShowData\":\"Upload show data\",\"uploadShowDataLoading\":\"Please wait, uploading…\",\"uploadShowDataStart\":\"Click here to start the upload process\"},\"sidebar\":{\"missionType\":\"Mission type: ({{missionType}})\"},\"toolbox\":{\"averagingInProgress\":\"{{number}} in progress\",\"coordinateAveraging\":\"Coordinate averaging\",\"licenseInfo\":\"License info\",\"offlineMaps\":\"Offline maps\",\"paramUpload\":\"Parameter upload\",\"tooltip\":\"Toolbox\",\"uploadInProgress\":\"Upload in progress\"},\"view\":{\"beacon-list\":\"Beacons\",\"camera\":\"Camera\",\"dock-list\":\"Docks\",\"feature-list\":\"Features\",\"field-notes\":\"Field notes\",\"layer-list\":\"Layers\",\"lcd-clock-panel\":\"Clocks\",\"light-control\":\"Light control\",\"log-panel\":\"Event log\",\"map\":\"Map\",\"mission-editor\":\"Mission editor\",\"saved-location-list\":\"Locations\",\"show-control\":\"Show control\",\"strike\":\"Strike panel\",\"swarm\":\"\",\"three-d-view\":\"3D View\",\"uav-details\":\"UAV details\",\"uav-list\":\"UAVs\",\"vtol\":\"Plan Mission\"},\"weatherMiniList\":{\"compassDeclination\":\"Compass declination\",\"kpIndex\":\"Kp index\",\"lastUpdate\":\"Last update\",\"noWeatherInfo\":\"No weather information on this day\",\"refreshing\":\"Refreshing...\",\"sunrise\":\"Sunrise\",\"sunset\":\"Sunset\",\"timezone\":\"Timezone\",\"utcOffset\":\"UTC offset\"}}');\n\n//# sourceURL=webpack://@skybrush/live/./src/i18n/en.json?");
 
 /***/ }),
 
@@ -4336,7 +4336,7 @@ eval("module.exports = /*#__PURE__*/JSON.parse('{\"\":\"\",\"ConnectionStatusMin
 /***/ ((module) => {
 
 "use strict";
-eval("module.exports = /*#__PURE__*/JSON.parse('{\"\":\"\",\"ConnectionStatusMiniList\":{\"noConnections\":\"Ez a szerver nem használ kapcsolatokat.\",\"useSecondaryChannel\":\"Másodlagos csatorna használata\"},\"DrawingToolbar\":{\"addMarker\":\"Jelölő hozzáadása\",\"cutHole\":\"Lyuk vágás sokszögbe\",\"distance\":\"\",\"drawCircle\":\"Kör rajzolás\",\"drawPath\":\"Útvonal rajzolás\",\"drawPolygon\":\"Sokszög rajzolás\",\"drawRectangle\":\"Négyszög rajzolás\",\"editFeature\":\"Objektumok szerkesztése\",\"select\":\"Kijelölés\",\"zoom\":\"Nagyítás\"},\"OnboardPreflightChecksDialog\":{\"noError\":\"Egyik drón sem jelzett hibát.\",\"passed\":\"Automata fedélzeti ellenőrzés rendben.\",\"signOffOn\":\"Automata fedélzeti ellenőrzés nyugtázása\"},\"RTKStatusMiniList\":{\"satelliteCount\":\"Műholdak száma\",\"surveyInProgress\":\"A felmérés folyamatban...\",\"surveyNo\":\"Nincs felmérés folyamatban\",\"surveySuccesful\":\"A felmérés sikeres\"},\"UAVOpButtonGrp\":{\"armMotors\":\"Motorok indítása\",\"disarmMotors\":\"Motorok leállítása\",\"flashLights\":\"Fény villogtatása\",\"land\":\"Leszállás\",\"positionHold\":\"Pozíció tartása\",\"powerOff\":\"Kikapcsolás\",\"powerOn\":\"Bekapcsolás\",\"properties\":\"Tulajdonságok\",\"reboot\":\"Újraindítás\",\"removeItemsMarkedGone\":\"Eltűntként megjelölt elemek eltávolítása\",\"removeSelectedItems\":\"Kiválasztott elemek eltávolítása\",\"returnToHome\":\"Hazatérés\",\"sleep\":\"Alvás\",\"takeOff\":\"Felszállás\"},\"UAVStatus\":{\"noConnected\":\"Jelenleg nincs kapcsolódott drón\"},\"alerts\":{\"acknowledgeAlerts\":\"Kattintson a riasztások nyugtázásához.\",\"clickToMute\":\"Kattintson a riasztások némításához.\",\"muted\":\"A riasztások némítva vannak. Kattintson a némítás feloldásához.\"},\"altitudeSummaryButton\":{\"clickToChange\":\"Kattintson a módosításhoz {{altitudeType}}-re.\",\"showingCurrent\":\"Maximum és minimum {{altitudeType}} kijelzése.\"},\"authentication\":\"Felhasználó azonosítása\",\"batteryStatusHeaderButton\":\"Átlagos és minimális töltési szintek kijelzése.\",\"broadcastButton\":{\"disable\":\"Broadcast letiltása\",\"enable\":\"Broadcast engedélyezése {{time}} másodpercig\"},\"fieldNotesPanel\":{\"exportNotesAsFile\":\"Jegyzetek exportálása Markdown fájlként\"},\"fitAllFeaturesButton\":{\"fitAllDrones\":\"Minden drón illesztése\",\"fitAllFeatures\":\"Minden objektum illesztése\"},\"fullScreen\":{\"exit\":\"Kilépés a teljes képernyős módból\",\"on\":\"Teljes képernyős mód\"},\"geofence\":{\"statusText\":{\"automatic\":\"Automatikus geofence van használatban\",\"error\":\"A műsor területe a geofence-n kívül esik\",\"manual\":\"Kézi geofence van használatban\",\"no\":\"Még nincs geofence beállítva\"}},\"geofenceDialog\":{\"apply\":\"Alkalmaz\",\"clear\":\"A jelenlegi kerítés törlése\",\"close\":\"Bezár\",\"fenceAction\":\"Kerítés művelet\",\"fenceActionHelperText\":\"Ezen opciók támogatása a drónokon múlik; nem minden opció támogatott minden drón által.\",\"fenceActionLabel\":\"Elsődeleges kerítés művelet\",\"horizontal\":\"Vízszintes\",\"maxAltitude\":\"Max magasság\",\"maxDistance\":\"Max távolság\",\"maxVertexCount\":\"Maximális csúcsszám\",\"proposedLimits\":\"A jelenlegi küldetés javasolt limitjei\",\"safetyMargins\":\"Biztonsági határok\",\"simplifyPolygon\":\"Sokszög egyszerűsítése\",\"title\":\"Geofence beállítások\",\"vertexCountReduction\":\"Csúcsszám csökkentése\",\"vertical\":\"Függőleges\"},\"help\":\"Segítség\",\"lightControl\":{\"fromGCS\":\"A fények GCS-sel vezéreltek\",\"notConnected\":\"Nem csatlakozik a szerverhez\",\"notFromGCS\":\"A fények nem GCS-sel vezéreltek\"},\"map\":{\"resetRotation\":\"Forgatás visszaállítása\"},\"mappingToggleButton\":{\"sortByMissionID\":\"Rendezés küldetés ID alapján\"},\"notifications\":{\"connectedToSkybrushServer\":\"Csatlakozva a Skybrush szerverhez\"},\"preferences\":\"Beállítások\",\"safetyDialog\":{\"geofenceTab\":{\"apply\":\"Alkalmaz\",\"clear\":\"A jelenlegi kerítés törlése\",\"close\":\"Bezár\",\"errors\":{\"distance\":\"Hiba történt a távolság számítása közben\",\"height\":\"Hiba történt a magasság számítása közben\"},\"fenceAction\":\"Kerítés művelet\",\"fenceActionHelperText\":\"Ezen opciók támogatása a drónokon múlik; nem minden opció támogatott minden drón által.\",\"fenceActionLabel\":\"Elsődeleges kerítés művelet\",\"horizontal\":\"Vízszintes\",\"maxAltitude\":\"Max magasság\",\"maxDistance\":\"Max távolság\",\"maxVertexCount\":\"Maximális csúcsszám\",\"proposedLimits\":\"A jelenlegi küldetés javasolt limitjei\",\"safetyMargins\":\"Biztonsági határok\",\"simplifyPolygon\":\"Sokszög egyszerűsítése\",\"vertexCountReduction\":\"Csúcsszám csökkentése\",\"vertical\":\"Függőleges\"},\"title\":\"Biztonság\"},\"serverConnectionStatus\":{\"clockSkew\":\"Óra szinkronizálás\",\"clocksSync\":\"Az órák szinkronizálva\",\"connected\":\"Kapcsolódva\",\"connecting\":\"Kapcsolódás...\",\"disconnected\":\"Leválasztva a szerverről\",\"disconnecting\":\"Leválasztás...\",\"roundTripTime\":\"Köridő\",\"unknownState\":\"Ismeretlen állapot\",\"version\":\"Szerver verzió\"},\"settings\":{\"display\":{\"coordinateFormat\":\"Koordináta formátum\",\"enableExperimentalFeatures\":\"Kísérleti funkciók engedélyezése (haladó)\",\"flatEarthCoordinateSystem\":\"Lapos föld koordináta rendszer\",\"hideInactiveSegmentsOnDarkLCD\":\"LCD órák kontrasztarányának javítása sötét módban\",\"homeLocations\":\"Kiindulópontok a térképen\",\"language\":\"Nyelv\",\"mapOrigin\":\"A térkép origója\",\"mapWidgets\":\"Térkép eszközök\",\"miscellaneous\":\"Egyéb\",\"operationModes\":\"Üzemmódok\",\"optimizeForSingleUAV\":\"A felület optimalizálása egy drónos üzemmódhoz\",\"optimizeUIForTouch\":\"A felület optimalizálása érintőképernyős eszközökre\",\"showHomeLocations\":\"Az összes UAV kiindulópontjának megjelenítése\",\"showMouseCoordinates\":\"Egérkoordináták megjelenítése\",\"showScaleLine\":\"Léptékvonal megjelenítése\"},\"tabs\":{\"apiKeys\":\"API kulcsok\",\"display\":\"Megjelenítés\",\"preflight\":\"Ellenőrzőlista\",\"server\":\"Szerver\",\"threeDView\":\"3D nézet\",\"uavs\":\"Drónok\"},\"threeDView\":{\"1x1\":\"10x10 méteres\",\"2x2\":\"20x20 méteres\",\"auto\":\"Automatikus\",\"dark\":\"Sötét\",\"environment\":\"Környezet\",\"grid\":\"Rács\",\"indoor\":\"Beltér\",\"light\":\"Világos\",\"lighting\":\"Fényviszonyok\",\"none\":\"Nincs rács\",\"outdoor\":\"Kültér\",\"rendering\":\"Renderelés\",\"scenery\":\"Tér\",\"showAxes\":\"Koordinátarendszer tengelyeinek megjelenítése\",\"showHomePositions\":\"Kezdő pozíciók megjelenítése\",\"showLandingPositions\":\"Leszállási pozíciók megjelenítése\",\"showStatistics\":\"Renderelési statisztikák megjelenítése (haladó)\",\"showTrajectoriesOfSelection\":\"A kiválaszott drónok röppályájának megjelenítése\"},\"uavs\":{\"batteryDisplayStyle\":\"Töltöttség megjelenítési stílusa\",\"cellCount\":\"Cellaszám\",\"criticalTreshold\":\"Kritikus határérték\",\"defaultBatterySettings\":\"Alapértelmezett akkumulátor beállítások\",\"desiredHeadingAccuracy\":\"Elvárt iránypontosság\",\"desiredPlacementAccuracy\":\"Elvárt elhelyezési pontosság\",\"forget\":\"A nem látható drónok elfelejtése ennyi idő után\",\"fullCharge\":\"Teljes töltés\",\"gone\":\"A drónok megjelölése eltűntként ennyi idő után\",\"lowTreshold\":\"Alsó határérték\",\"missionSetup\":\"Küldetés beállítás\",\"missionSetupDescription\":\"Több drónos küldetések előtt használandó, annak ellenőrzésére, hogy minden drón az előírt felszállási pozícióban és megfelelő irányban áll-e.\",\"warn\":\"Figyelmeztessen azokra a drónokra, amelyek nem láthatók legalább ennyi ideje\"}},\"show\":{\"authorizationReq\":\"Jóváhagyás szükséges a felszállás előtt\",\"authorizeTheStart\":\"A kezdés jóváhagyása\",\"authorized\":\"A műsor kezdése engedélyezett\",\"chooseStartTime\":\"Indítási időpont kiválasztása\",\"chooseStartTimeNotSet\":\"Még nincs beállítva\",\"clear\":\"A betöltött műsor törlése\",\"clock\":\"Műsor óra:\",\"dronePlacementApproved\":\"A drón elrendezés jóváhagyva\",\"dronePlacementCheck\":\"A drón elrendezés ellenőrzése…\",\"dronePlacementError\":\"Hiba az elrendezésben\",\"dronePlacementPartial\":\"A drón elrendezés részlegesen jóváhagyva\",\"fromCloud\":\"Műsor betöltése a felhőből\",\"indoor\":\"Beltér\",\"loading\":\"Kérem várjon, a műsor fájl töltődik…\",\"manualPreflightChecks\":\"Felszállás előtti manuális ellenőrzés\",\"noFileLoaded\":\"Nincs betöltve műsor fájl\",\"onboardPreflightChecks\":\"Automata fedélzeti ellenőrzés\",\"outdoor\":{\"invalidAltitudeReference\":\"Kültér, érvénytelen magassági referencia\",\"relativeToAMSL\":\"Kültér, az AMSL-hez képest {{altitude}}m\",\"relativeToHome\":\"Kültér, a felszállási ponthoz képest\",\"unknownAltitudeReference\":\"Kültér, ismeretlen magassági referencia\"},\"placementAccuracy\":\"Az elhelyezés pontossága ≤ {{distance}}\",\"reload\":\"A műsor újratöltése\",\"revokeAuthorization\":\"Kattintson ide a jóváhagyás visszavonásához\",\"selectFile\":\"Válassza ki, vagy húzza ide a műsor fájlt\",\"setupEnvironment\":\"Környezet beállítása\",\"setupGeofence\":\"Geofence beállítása\",\"setupTakeoffArea\":\"Felszállási terület beállítása\",\"startMethod\":{\"AUTO\":\"A műsor automatikusan el fog indulni\",\"RC\":\"Az indításhoz használja a kapcsolót a távirányítón\"},\"startTimeNotSet\":\"A kezdés időpontja még nincs beállítva\",\"startsAt\":\"{{time}}-kor kezdődik\",\"takeOffMore\":\"{{quantity}} drón automatikusan fel fog szállni\",\"takeOffNoPosition\":\"Legalább egy drón számára még nincs pozíció\",\"takeOffOne\":\"Egy drón automatikusan fel fog szállni\",\"takeOffPlace\":\"Helyezze a drónokat a felszállási területre\",\"unknown\":\"Ismeretlen\",\"unknownStartMode\":\"A műsor ismeretlen indítási módot használ\",\"uploadShowData\":\"Műsor adatok feltöltése\",\"uploadShowDataLoading\":\"Kérem várjon, feltöltés…\",\"uploadShowDataStart\":\"Kattintson ide a feltötés megkezdéséhez\"},\"sidebar\":{\"missionType\":\"Küldetés típus: {{missionType}}\"},\"toolbox\":{\"averagingInProgress\":\"{{number}} folyamatban\",\"coordinateAveraging\":\"Koordináta átlagolás\",\"licenseInfo\":\"Licenc információ\",\"offlineMaps\":\"Offline térképek\",\"paramUpload\":\"Paraméter feltöltése\",\"tooltip\":\"Eszköztár\",\"uploadInProgress\":\"Feltöltés folyamatban\"},\"view\":{\"beacon-list\":\"Jeladók\",\"camera\":\"\",\"dock-list\":\"Dokkok\",\"feature-list\":\"Objektumok\",\"field-notes\":\"Terepi jegyzetek\",\"layer-list\":\"Rétegek\",\"lcd-clock-panel\":\"Órák\",\"light-control\":\"Fényvezérlés\",\"log-panel\":\"Eseménynapló\",\"map\":\"Térkép\",\"mission-editor\":\"Küldetésszerkesztő\",\"saved-location-list\":\"Helyszínek\",\"show-control\":\"Műsorvezérlés\",\"strike\":\"\",\"swarm\":\"\",\"three-d-view\":\"3D Nézet\",\"uav-details\":\"Drón részletek\",\"uav-list\":\"Drónok\"},\"weatherMiniList\":{\"compassDeclination\":\"Iránytű deklináció\",\"kpIndex\":\"Kp index\",\"lastUpdate\":\"Utolsó frissítés\",\"noWeatherInfo\":\"Nincs időjárási információ a mai napra\",\"refreshing\":\"Frissítés...\",\"sunrise\":\"Napkelte\",\"sunset\":\"Napnyugta\",\"timezone\":\"Időzóna\",\"utcOffset\":\"UTC eltolás\"}}');\n\n//# sourceURL=webpack://@skybrush/live/./src/i18n/hu.json?");
+eval("module.exports = /*#__PURE__*/JSON.parse('{\"\":\"\",\"ConnectionStatusMiniList\":{\"noConnections\":\"Ez a szerver nem használ kapcsolatokat.\",\"useSecondaryChannel\":\"Másodlagos csatorna használata\"},\"DrawingToolbar\":{\"addMarker\":\"Jelölő hozzáadása\",\"cutHole\":\"Lyuk vágás sokszögbe\",\"distance\":\"\",\"drawCircle\":\"Kör rajzolás\",\"drawPath\":\"Útvonal rajzolás\",\"drawPolygon\":\"Sokszög rajzolás\",\"drawRectangle\":\"Négyszög rajzolás\",\"editFeature\":\"Objektumok szerkesztése\",\"select\":\"Kijelölés\",\"zoom\":\"Nagyítás\"},\"OnboardPreflightChecksDialog\":{\"noError\":\"Egyik drón sem jelzett hibát.\",\"passed\":\"Automata fedélzeti ellenőrzés rendben.\",\"signOffOn\":\"Automata fedélzeti ellenőrzés nyugtázása\"},\"RTKStatusMiniList\":{\"satelliteCount\":\"Műholdak száma\",\"surveyInProgress\":\"A felmérés folyamatban...\",\"surveyNo\":\"Nincs felmérés folyamatban\",\"surveySuccesful\":\"A felmérés sikeres\"},\"UAVOpButtonGrp\":{\"armMotors\":\"Motorok indítása\",\"disarmMotors\":\"Motorok leállítása\",\"flashLights\":\"Fény villogtatása\",\"land\":\"Leszállás\",\"positionHold\":\"Pozíció tartása\",\"powerOff\":\"Kikapcsolás\",\"powerOn\":\"Bekapcsolás\",\"properties\":\"Tulajdonságok\",\"reboot\":\"Újraindítás\",\"removeItemsMarkedGone\":\"Eltűntként megjelölt elemek eltávolítása\",\"removeSelectedItems\":\"Kiválasztott elemek eltávolítása\",\"returnToHome\":\"Hazatérés\",\"sleep\":\"Alvás\",\"takeOff\":\"Felszállás\"},\"UAVStatus\":{\"noConnected\":\"Jelenleg nincs kapcsolódott drón\"},\"alerts\":{\"acknowledgeAlerts\":\"Kattintson a riasztások nyugtázásához.\",\"clickToMute\":\"Kattintson a riasztások némításához.\",\"muted\":\"A riasztások némítva vannak. Kattintson a némítás feloldásához.\"},\"altitudeSummaryButton\":{\"clickToChange\":\"Kattintson a módosításhoz {{altitudeType}}-re.\",\"showingCurrent\":\"Maximum és minimum {{altitudeType}} kijelzése.\"},\"authentication\":\"Felhasználó azonosítása\",\"batteryStatusHeaderButton\":\"Átlagos és minimális töltési szintek kijelzése.\",\"broadcastButton\":{\"disable\":\"Broadcast letiltása\",\"enable\":\"Broadcast engedélyezése {{time}} másodpercig\"},\"fieldNotesPanel\":{\"exportNotesAsFile\":\"Jegyzetek exportálása Markdown fájlként\"},\"fitAllFeaturesButton\":{\"fitAllDrones\":\"Minden drón illesztése\",\"fitAllFeatures\":\"Minden objektum illesztése\"},\"fullScreen\":{\"exit\":\"Kilépés a teljes képernyős módból\",\"on\":\"Teljes képernyős mód\"},\"geofence\":{\"statusText\":{\"automatic\":\"Automatikus geofence van használatban\",\"error\":\"A műsor területe a geofence-n kívül esik\",\"manual\":\"Kézi geofence van használatban\",\"no\":\"Még nincs geofence beállítva\"}},\"geofenceDialog\":{\"apply\":\"Alkalmaz\",\"clear\":\"A jelenlegi kerítés törlése\",\"close\":\"Bezár\",\"fenceAction\":\"Kerítés művelet\",\"fenceActionHelperText\":\"Ezen opciók támogatása a drónokon múlik; nem minden opció támogatott minden drón által.\",\"fenceActionLabel\":\"Elsődeleges kerítés művelet\",\"horizontal\":\"Vízszintes\",\"maxAltitude\":\"Max magasság\",\"maxDistance\":\"Max távolság\",\"maxVertexCount\":\"Maximális csúcsszám\",\"proposedLimits\":\"A jelenlegi küldetés javasolt limitjei\",\"safetyMargins\":\"Biztonsági határok\",\"simplifyPolygon\":\"Sokszög egyszerűsítése\",\"title\":\"Geofence beállítások\",\"vertexCountReduction\":\"Csúcsszám csökkentése\",\"vertical\":\"Függőleges\"},\"help\":\"Segítség\",\"lightControl\":{\"fromGCS\":\"A fények GCS-sel vezéreltek\",\"notConnected\":\"Nem csatlakozik a szerverhez\",\"notFromGCS\":\"A fények nem GCS-sel vezéreltek\"},\"map\":{\"resetRotation\":\"Forgatás visszaállítása\"},\"mappingToggleButton\":{\"sortByMissionID\":\"Rendezés küldetés ID alapján\"},\"notifications\":{\"connectedToSkybrushServer\":\"Csatlakozva a Skybrush szerverhez\"},\"preferences\":\"Beállítások\",\"safetyDialog\":{\"geofenceTab\":{\"apply\":\"Alkalmaz\",\"clear\":\"A jelenlegi kerítés törlése\",\"close\":\"Bezár\",\"errors\":{\"distance\":\"Hiba történt a távolság számítása közben\",\"height\":\"Hiba történt a magasság számítása közben\"},\"fenceAction\":\"Kerítés művelet\",\"fenceActionHelperText\":\"Ezen opciók támogatása a drónokon múlik; nem minden opció támogatott minden drón által.\",\"fenceActionLabel\":\"Elsődeleges kerítés művelet\",\"horizontal\":\"Vízszintes\",\"maxAltitude\":\"Max magasság\",\"maxDistance\":\"Max távolság\",\"maxVertexCount\":\"Maximális csúcsszám\",\"proposedLimits\":\"A jelenlegi küldetés javasolt limitjei\",\"safetyMargins\":\"Biztonsági határok\",\"simplifyPolygon\":\"Sokszög egyszerűsítése\",\"vertexCountReduction\":\"Csúcsszám csökkentése\",\"vertical\":\"Függőleges\"},\"title\":\"Biztonság\"},\"serverConnectionStatus\":{\"clockSkew\":\"Óra szinkronizálás\",\"clocksSync\":\"Az órák szinkronizálva\",\"connected\":\"Kapcsolódva\",\"connecting\":\"Kapcsolódás...\",\"disconnected\":\"Leválasztva a szerverről\",\"disconnecting\":\"Leválasztás...\",\"roundTripTime\":\"Köridő\",\"unknownState\":\"Ismeretlen állapot\",\"version\":\"Szerver verzió\"},\"settings\":{\"display\":{\"coordinateFormat\":\"Koordináta formátum\",\"enableExperimentalFeatures\":\"Kísérleti funkciók engedélyezése (haladó)\",\"flatEarthCoordinateSystem\":\"Lapos föld koordináta rendszer\",\"hideInactiveSegmentsOnDarkLCD\":\"LCD órák kontrasztarányának javítása sötét módban\",\"homeLocations\":\"Kiindulópontok a térképen\",\"language\":\"Nyelv\",\"mapOrigin\":\"A térkép origója\",\"mapWidgets\":\"Térkép eszközök\",\"miscellaneous\":\"Egyéb\",\"operationModes\":\"Üzemmódok\",\"optimizeForSingleUAV\":\"A felület optimalizálása egy drónos üzemmódhoz\",\"optimizeUIForTouch\":\"A felület optimalizálása érintőképernyős eszközökre\",\"showHomeLocations\":\"Az összes UAV kiindulópontjának megjelenítése\",\"showMouseCoordinates\":\"Egérkoordináták megjelenítése\",\"showScaleLine\":\"Léptékvonal megjelenítése\"},\"tabs\":{\"apiKeys\":\"API kulcsok\",\"display\":\"Megjelenítés\",\"preflight\":\"Ellenőrzőlista\",\"server\":\"Szerver\",\"threeDView\":\"3D nézet\",\"uavs\":\"Drónok\"},\"threeDView\":{\"1x1\":\"10x10 méteres\",\"2x2\":\"20x20 méteres\",\"auto\":\"Automatikus\",\"dark\":\"Sötét\",\"environment\":\"Környezet\",\"grid\":\"Rács\",\"indoor\":\"Beltér\",\"light\":\"Világos\",\"lighting\":\"Fényviszonyok\",\"none\":\"Nincs rács\",\"outdoor\":\"Kültér\",\"rendering\":\"Renderelés\",\"scenery\":\"Tér\",\"showAxes\":\"Koordinátarendszer tengelyeinek megjelenítése\",\"showHomePositions\":\"Kezdő pozíciók megjelenítése\",\"showLandingPositions\":\"Leszállási pozíciók megjelenítése\",\"showStatistics\":\"Renderelési statisztikák megjelenítése (haladó)\",\"showTrajectoriesOfSelection\":\"A kiválaszott drónok röppályájának megjelenítése\"},\"uavs\":{\"batteryDisplayStyle\":\"Töltöttség megjelenítési stílusa\",\"cellCount\":\"Cellaszám\",\"criticalTreshold\":\"Kritikus határérték\",\"defaultBatterySettings\":\"Alapértelmezett akkumulátor beállítások\",\"desiredHeadingAccuracy\":\"Elvárt iránypontosság\",\"desiredPlacementAccuracy\":\"Elvárt elhelyezési pontosság\",\"forget\":\"A nem látható drónok elfelejtése ennyi idő után\",\"fullCharge\":\"Teljes töltés\",\"gone\":\"A drónok megjelölése eltűntként ennyi idő után\",\"lowTreshold\":\"Alsó határérték\",\"missionSetup\":\"Küldetés beállítás\",\"missionSetupDescription\":\"Több drónos küldetések előtt használandó, annak ellenőrzésére, hogy minden drón az előírt felszállási pozícióban és megfelelő irányban áll-e.\",\"warn\":\"Figyelmeztessen azokra a drónokra, amelyek nem láthatók legalább ennyi ideje\"}},\"show\":{\"authorizationReq\":\"Jóváhagyás szükséges a felszállás előtt\",\"authorizeTheStart\":\"A kezdés jóváhagyása\",\"authorized\":\"A műsor kezdése engedélyezett\",\"chooseStartTime\":\"Indítási időpont kiválasztása\",\"chooseStartTimeNotSet\":\"Még nincs beállítva\",\"clear\":\"A betöltött műsor törlése\",\"clock\":\"Műsor óra:\",\"dronePlacementApproved\":\"A drón elrendezés jóváhagyva\",\"dronePlacementCheck\":\"A drón elrendezés ellenőrzése…\",\"dronePlacementError\":\"Hiba az elrendezésben\",\"dronePlacementPartial\":\"A drón elrendezés részlegesen jóváhagyva\",\"fromCloud\":\"Műsor betöltése a felhőből\",\"indoor\":\"Beltér\",\"loading\":\"Kérem várjon, a műsor fájl töltődik…\",\"manualPreflightChecks\":\"Felszállás előtti manuális ellenőrzés\",\"noFileLoaded\":\"Nincs betöltve műsor fájl\",\"onboardPreflightChecks\":\"Automata fedélzeti ellenőrzés\",\"outdoor\":{\"invalidAltitudeReference\":\"Kültér, érvénytelen magassági referencia\",\"relativeToAMSL\":\"Kültér, az AMSL-hez képest {{altitude}}m\",\"relativeToHome\":\"Kültér, a felszállási ponthoz képest\",\"unknownAltitudeReference\":\"Kültér, ismeretlen magassági referencia\"},\"placementAccuracy\":\"Az elhelyezés pontossága ≤ {{distance}}\",\"reload\":\"A műsor újratöltése\",\"revokeAuthorization\":\"Kattintson ide a jóváhagyás visszavonásához\",\"selectFile\":\"Válassza ki, vagy húzza ide a műsor fájlt\",\"setupEnvironment\":\"Környezet beállítása\",\"setupGeofence\":\"Geofence beállítása\",\"setupTakeoffArea\":\"Felszállási terület beállítása\",\"startMethod\":{\"AUTO\":\"A műsor automatikusan el fog indulni\",\"RC\":\"Az indításhoz használja a kapcsolót a távirányítón\"},\"startTimeNotSet\":\"A kezdés időpontja még nincs beállítva\",\"startsAt\":\"{{time}}-kor kezdődik\",\"takeOffMore\":\"{{quantity}} drón automatikusan fel fog szállni\",\"takeOffNoPosition\":\"Legalább egy drón számára még nincs pozíció\",\"takeOffOne\":\"Egy drón automatikusan fel fog szállni\",\"takeOffPlace\":\"Helyezze a drónokat a felszállási területre\",\"unknown\":\"Ismeretlen\",\"unknownStartMode\":\"A műsor ismeretlen indítási módot használ\",\"uploadShowData\":\"Műsor adatok feltöltése\",\"uploadShowDataLoading\":\"Kérem várjon, feltöltés…\",\"uploadShowDataStart\":\"Kattintson ide a feltötés megkezdéséhez\"},\"sidebar\":{\"missionType\":\"Küldetés típus: {{missionType}}\"},\"toolbox\":{\"averagingInProgress\":\"{{number}} folyamatban\",\"coordinateAveraging\":\"Koordináta átlagolás\",\"licenseInfo\":\"Licenc információ\",\"offlineMaps\":\"Offline térképek\",\"paramUpload\":\"Paraméter feltöltése\",\"tooltip\":\"Eszköztár\",\"uploadInProgress\":\"Feltöltés folyamatban\"},\"view\":{\"beacon-list\":\"Jeladók\",\"camera\":\"\",\"dock-list\":\"Dokkok\",\"feature-list\":\"Objektumok\",\"field-notes\":\"Terepi jegyzetek\",\"layer-list\":\"Rétegek\",\"lcd-clock-panel\":\"Órák\",\"light-control\":\"Fényvezérlés\",\"log-panel\":\"Eseménynapló\",\"map\":\"Térkép\",\"mission-editor\":\"Küldetésszerkesztő\",\"saved-location-list\":\"Helyszínek\",\"show-control\":\"Műsorvezérlés\",\"strike\":\"\",\"swarm\":\"\",\"three-d-view\":\"3D Nézet\",\"uav-details\":\"Drón részletek\",\"uav-list\":\"Drónok\",\"vtol\":\"Küldetés tervezése\"},\"weatherMiniList\":{\"compassDeclination\":\"Iránytű deklináció\",\"kpIndex\":\"Kp index\",\"lastUpdate\":\"Utolsó frissítés\",\"noWeatherInfo\":\"Nincs időjárási információ a mai napra\",\"refreshing\":\"Frissítés...\",\"sunrise\":\"Napkelte\",\"sunset\":\"Napnyugta\",\"timezone\":\"Időzóna\",\"utcOffset\":\"UTC eltolás\"}}');\n\n//# sourceURL=webpack://@skybrush/live/./src/i18n/hu.json?");
 
 /***/ })
 

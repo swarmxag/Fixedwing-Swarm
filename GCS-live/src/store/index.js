@@ -13,12 +13,13 @@ import createDeferred from 'p-defer';
 import createDebounce from 'redux-debounce';
 import { createPromise } from 'redux-promise-middleware';
 import createSagaMiddleware from 'redux-saga';
-import { persistStore, persistReducer } from 'redux-persist';
+import { createTransform, persistStore, persistReducer } from 'redux-persist';
 import {
   createBlacklistFilter,
   createFilter,
 } from 'redux-persist-transform-filter';
 
+import { withoutTakeoffHeights } from '~/features/guided-plan/slice';
 import { updateAveragingByIds } from '~/features/measurement/slice';
 import { shouldPreventSleepMode } from '~/features/power-saving/selectors';
 import { updateRTKStatistics } from '~/features/rtk/slice';
@@ -117,6 +118,20 @@ const persistConfig = {
 
     // We do not wish to save which preflight checks the user has ticked off
     createBlacklistFilter('preflight', ['checked']),
+
+    // Plans and toolbar defaults survive a restart; "click on the map adds a
+    // waypoint" must never come back on by itself (inbound filter too).
+    createBlacklistFilter(
+      'missionPlan',
+      ['addOnMap', 'selectedIndex'],
+      ['addOnMap', 'selectedIndex']
+    ),
+    createBlacklistFilter('guidedPlan', ['selectedIndex'], ['selectedIndex']),
+    // Guided plans come back, but their TAKEOFF heights must be entered each
+    // session, like the normal takeoff (both ways: drops old saved heights).
+    createTransform(withoutTakeoffHeights, withoutTakeoffHeights, {
+      whitelist: ['guidedPlan'],
+    }),
 
     // Most of the stuff in the 'show' slice is temporary as we unload the
     // show when refreshing the page
@@ -282,6 +297,13 @@ if (window.bridge) {
       store
     )
   );
+}
+
+// The store must exist once per page: hot-reloading this module would create a
+// second store and hand the subscriptions to Electron again (which throws).
+// Declining makes the dev server reload the whole page instead.
+if (module.hot) {
+  module.hot.decline();
 }
 
 export default store;
