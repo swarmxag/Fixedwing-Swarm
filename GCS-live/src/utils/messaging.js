@@ -298,6 +298,32 @@ export const AutoMode = performMassOperation({
   name: 'Auto mode command',
 });
 
+/**
+ * Creates an operation that switches the targeted UAVs into a named flight
+ * mode via the generic `X-UAV-MODE` message.
+ *
+ * The mode name is the one the autopilot layer uses, i.e. ArduPlane's
+ * lowercase custom mode name -- `qrth` and not `qrtl`. The server validates it
+ * against an allowlist, so a typo here fails loudly per UAV instead of
+ * selecting some other mode.
+ *
+ * @param {string} mode   the flight mode to switch to
+ * @param {string} label  human-readable name used in confirmation dialogs and
+ *        in the error notification shown when the command fails
+ */
+const setFlightMode = (mode, label) =>
+  performMassOperation({
+    type: 'X-UAV-MODE',
+    name: `${label} mode command`,
+    mapper: (options) => ({ ...options, mode }),
+  });
+
+export const fbwaMode = setFlightMode('fbwa', 'FBWA');
+export const manualMode = setFlightMode('manual', 'Manual');
+export const qhoverMode = setFlightMode('qhover', 'QHover');
+export const qlandMode = setFlightMode('qland', 'QLand');
+export const qrtlMode = setFlightMode('qrth', 'QRTL');
+
 export const landUAVs = performMassOperation({
   type: 'UAV-LAND',
   name: 'Landing command',
@@ -420,6 +446,11 @@ const OPERATION_MAP = {
   vtolMission: vtolMission,
   engineStart: startEngineForUav,
   qloiter: qloiterMode,
+  qhover: qhoverMode,
+  qland: qlandMode,
+  qrtl: qrtlMode,
+  manual: manualMode,
+  fbwa: fbwaMode,
 };
 
 /**

@@ -52,7 +52,8 @@ import os
 
 import locatePosition
 
-from medur_swarm import config, state
+from medur_swarm import config, heights, state
+from medur_swarm.uav import loiter
 
 try:
     from medur_swarm import terrain_check as tc
@@ -208,11 +209,7 @@ def _resolve_home_datum(i, vehicle_datum):
 
 
 def _commanded_alt(i):
-    if state.same_alt_flag:
-        return float(state.same_height)
-    if i < len(state.different_height):
-        return float(state.different_height[i])
-    return None
+    return heights.commanded(i)
 
 
 def _sim_xy_to_latlon(point):
@@ -357,11 +354,13 @@ def check_goals(selected_indexes, goals_latlon, loiter_radius_m=None, label="goa
             )
             continue
 
-        radius = (
-            float(loiter_radius_m)
-            if loiter_radius_m
-            else config.UAV_DEFAULT_LOITER_RADIUS_M
-        )
+        # The aircraft's own WP_LOITER_RAD (no default; uav/loiter.py).
+        radius = loiter.radius_m(i)
+        if radius is None:
+            problems.append(
+                f"UAV {uav}: WP_LOITER_RAD not known -- cannot verify the loiter circle"
+            )
+            continue
 
         for alt in _altitudes_to_check(i, current_rel):
             start = position

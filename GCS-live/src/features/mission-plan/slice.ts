@@ -39,6 +39,15 @@ export type MissionPlanSliceState = {
   scope: 'common' | 'individual';
   common: PlanItem[];
   byUav: Record<string, PlanItem[]>;
+  /**
+   * When each per-UAV plan was last changed, as a timestamp in ms.
+   *
+   * This slice is persisted, so `byUav` survives a restart of the GCS and a
+   * plan built in an earlier session still counts as a write target. The panel
+   * compares these against the time it was loaded so it can mark those plans
+   * in the write dialog instead of sending them unannounced.
+   */
+  updatedAt: Record<string, number>;
   /** UAV whose plan is shown in 'individual' scope */
   editUavId: string | null;
   settings: PlanSettings;
@@ -52,6 +61,7 @@ const initialState: MissionPlanSliceState = {
   scope: 'common',
   common: [],
   byUav: {},
+  updatedAt: {},
   editUavId: null,
   settings: {
     wpRadius: 90,
@@ -93,6 +103,16 @@ export const makeItem = (
   p4: 0,
 });
 
+/**
+ * Records that the operator has just worked on this UAV's plan in this
+ * session. A state persisted before this field existed has no map at all, so
+ * it is created on first use rather than assumed.
+ */
+const touch = (state: MissionPlanSliceState, uavId: string) => {
+  state.updatedAt ??= {};
+  state.updatedAt[uavId] = Date.now();
+};
+
 /** The list the panel is editing right now (draft-safe). */
 const current = (state: MissionPlanSliceState): PlanItem[] | null => {
   if (state.scope === 'common') {
@@ -105,6 +125,7 @@ const current = (state: MissionPlanSliceState): PlanItem[] | null => {
 
   const list = state.byUav[state.editUavId] ?? [];
   state.byUav[state.editUavId] = list;
+  touch(state, state.editUavId);
   return list;
 };
 
@@ -242,6 +263,48 @@ const { actions, reducer } = createSlice({
       state.selectedIndex = index + by;
     },
 
+    /**
+     * Drop these UAVs' plans from the panel entirely.
+     *
+     * The write dialog offers this for plans left behind by an earlier
+     * session: excluding one from a single write would otherwise leave it to
+     * reappear as a target on every write that follows.
+     */
+    forgetUavPlans(state, action: PayloadAction<string[]>) {
+      for (const uavId of action.payload) {
+        delete state.byUav[uavId];
+        if (state.updatedAt) {
+          delete state.updatedAt[uavId];
+        }
+
+        if (state.editUavId === uavId) {
+          state.editUavId = null;
+          state.selectedIndex = null;
+        }
+      }
+    },
+
+    /**
+     * Replace several UAVs' plans at once ("Read all plans").
+     *
+     * Each plan goes into its own UAV's slot, so the panel does not have to
+     * step the dropdown through every UAV to store what was read. The plan
+     * on screen is left alone unless the UAV being edited is among them.
+     */
+    replaceUavPlans(
+      state,
+      action: PayloadAction<Record<string, Array<Omit<PlanItem, 'id'>>>>
+    ) {
+      for (const [uavId, items] of Object.entries(action.payload)) {
+        state.byUav[uavId] = items.map((item) => ({ ...item, id: newId() }));
+        touch(state, uavId);
+      }
+
+      if (state.editUavId !== null && state.editUavId in action.payload) {
+        state.selectedIndex = null;
+      }
+    },
+
     /** Replace the edited plan (file load, read from UAV, clear). */
     replacePlan(state, action: PayloadAction<Array<Omit<PlanItem, 'id'>>>) {
       const items = action.payload.map((item) => ({ ...item, id: newId() }));
@@ -249,6 +312,7 @@ const { actions, reducer } = createSlice({
         state.common = items;
       } else if (state.editUavId !== null) {
         state.byUav[state.editUavId] = items;
+        touch(state, state.editUavId);
       }
 
       state.selectedIndex = null;
@@ -259,9 +323,11 @@ const { actions, reducer } = createSlice({
 export const {
   addPlanItemAt,
   addPlanItemBelow,
+  forgetUavPlans,
   movePlanItem,
   removePlanItem,
   replacePlan,
+  replaceUavPlans,
   selectPlanItem,
   setAddOnMap,
   setEditUav,

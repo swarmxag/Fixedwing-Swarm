@@ -19,8 +19,13 @@ interface SwarmSlice {
   numOfGroups: number;
   group: Group;
   selectedTab: 'Create' | 'Delete' | 'View Groups';
+
+  /**
+   * Estimated duration of the planned mission, as the server reports it in
+   * the reply to a search / group-split request. Nothing to do with any
+   * wall-clock timer.
+   */
   time: number;
-  timerRunning: boolean;
   missionByUav: MissionByUav;
   baseAltitude: number;
   altitudeStep: number;
@@ -49,7 +54,6 @@ const initialState: SwarmSlice = {
   group: {},
   selectedTab: 'Create',
   time: 0,
-  timerRunning: false,
   missionByUav: {},
   // Matches medur_fixed_wing.py's hardcoded different_height default
   // (base 300, spaced 10 apart) so the UI starts at the same values the
@@ -121,9 +125,6 @@ const { actions, reducer } = createSlice({
     setTime: (state, actions: PayloadAction<number>) => {
       state.time = actions.payload;
     },
-    setTimerRunning: (state, action: PayloadAction<boolean>) => {
-      state.timerRunning = action.payload;
-    },
     // Merges (not replaces) so a search response for UAV2 and a split
     // response for UAV1+UAV3 both stay on the map at once -- each only
     // overwrites the specific UAV ids present in its own payload, so a
@@ -186,7 +187,6 @@ export const {
   changeSelectedTab,
   resetGroup,
   setTime,
-  setTimerRunning,
   mergeMissionForUavs,
   clearMissionByUav,
   changeNoUAVs,

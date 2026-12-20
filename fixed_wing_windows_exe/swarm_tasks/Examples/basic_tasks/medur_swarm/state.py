@@ -56,30 +56,13 @@ home_pos = []
 home_pos_lat_lon = []
 uav_home_pos = []
 
-# --- Altitude staggering (mutated by "same"/"different" commands) ----------
+# --- Commanded heights (set only by the operator's "same"/"different") -----
+# No defaults: see heights.py, the only module that changes these.
 
-same_height = 100
+same_height = None  # Same Altitude height, None until the operator gives one
 same_alt_flag = False
-# Step of the last "different" command. A re-added UAV gets the last UAV's
-# height + this step (management.add_uav_to_swarm; same rule as the copter code).
-different_step = 10
-different_height = [
-    200,
-    210,
-    220,
-    230,
-    240,
-    310,
-    300,
-    310,
-    300,
-    310,
-    320,
-    330,
-    340,
-    350,
-    360,
-]
+uav_heights = {}  # UAV id -> height (m above home) the operator gave
+held_heights = {}  # UAV id -> its own height, held while it has none given
 
 # --- Simulation / GUI --------------------------------------------------------
 
@@ -200,7 +183,7 @@ active_goal_tasks_lock = threading.RLock()
 # as busy too -- otherwise it sees them as idle and assigns a standalone
 # altitude task, which the foreground loop then reads as "diverted" and drops
 # the bot from the mission for good. The loop's own per-tick simple_goto already
-# reads different_height[i] fresh, so updating the array alone is enough.
+# reads the UAV's height fresh (heights.py), so updating it alone is enough.
 foreground_mission_indexes = set()
 
 # Bot index -> (x, y) in the sim frame: the forward look-ahead / pursuit target

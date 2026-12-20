@@ -32,6 +32,9 @@ def install():
             m = types.ModuleType(name)
             m.__getattr__ = lambda attr, _m=name: _Any()
             sys.modules[name] = m
+    if not isinstance(getattr(sys.modules["dronekit"], "Vehicle", None), type):
+        # uav/own_link.py subclasses it
+        sys.modules["dronekit"].Vehicle = type("Vehicle", (), {})
     try:
         import matplotlib
 

@@ -51,6 +51,8 @@ def write_tile(directory):
 def vehicle(home_location, home_amsl=300.0, rel_alt=150.0):
     return SimpleNamespace(
         home_location=home_location,
+        # The loiter circle is checked at the aircraft's own radius (no default).
+        parameters={"WP_LOITER_RAD": 200.0},
         location=SimpleNamespace(
             global_relative_frame=SimpleNamespace(lat=26.1, lon=70.1, alt=rel_alt),
             global_frame=SimpleNamespace(alt=home_amsl + rel_alt),
@@ -80,7 +82,7 @@ class TerrainGate(unittest.TestCase):
         state.origin = (26.01, 70.01)  # on the 400 m hill
         state.same_alt_flag = True
         state.same_height = 150
-        state.different_height = [150]
+        state.uav_heights = {1: 150}
         state.active_goal_tasks = {}
         state.active_goal_tasks_lock = threading.Lock()
         self.own_home = SimpleNamespace(lat=26.1, lon=70.1)

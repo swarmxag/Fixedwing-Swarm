@@ -9,62 +9,43 @@ import time
 from swarm_tasks.modules.dispersion import disp_field
 from swarm_tasks.tasks import area_coverage as cvg
 
-from medur_swarm import state
+from medur_swarm import heights, state
 from medur_swarm.communication import lifecycle
-from medur_swarm.utils import parse_selected_uav_ids, selected_swarm_indexes
+from medur_swarm.utils import parse_selected_uav_ids
 
 
 def apply_different_heights(decoded_index):
-    """Parses a 'different,{height},{step}[,{ids}]' command and updates the
-    shared different_height[] array for the targeted bot indexes (or every
-    connected UAV if no ids given). Height is computed from each bot's real
-    pos_array index (height + step*bot_index), not its position within the
-    selection, so a partial re-stagger stays consistent with the whole
-    fleet's existing layering instead of restarting from the base altitude.
+    """'different,{base},{step}[,{ids}]': UAV height = base + step * k, k =
+    the UAV's position among the selected UAV ids sorted by id (nothing
+    selected: every connected UAV). Stored by UAV id (heights.py); no other
+    UAV's height changes. A selected UAV that is not connected keeps its
+    height for when it connects.
 
-    Critically, this never touches (x,y)/task state for bots that already
-    have an active goal/mission/guided_circle task -- their own
-    _drive_vehicle_towards() call reads different_height[i] fresh every
-    tick, so updating it here alone re-targets their altitude on their very
-    next drive tick with zero interruption to whatever they were already
-    flying. The same holds for a bot being flown by a foreground
-    search/split/specificsplit loop (tracked in state.foreground_mission_indexes)
-    -- that loop's own simple_goto reads different_height[i] fresh every tick.
-    Only a bot that is neither gets an explicit altitude task assigned, since
-    nothing would otherwise command it to actually climb or descend."""
+    Height only: running commands read the UAV's height fresh every tick, so
+    whatever each UAV is doing carries on untouched."""
     parts = decoded_index.split(",", 3)
-    height = int(parts[1])
+    base = int(parts[1])
     step = int(parts[2])
-    selected_uav_raw = parts[3] if len(parts) > 3 else None
-    selected_uav_ids = parse_selected_uav_ids(selected_uav_raw)
-    # Not airborne-filtered: a UAV still on the ground must get its height too.
-    selected_indexes = selected_swarm_indexes(selected_uav_ids, airborne_only=False)
+    selected_uav_ids = parse_selected_uav_ids(parts[3] if len(parts) > 3 else None)
 
-    state.same_alt_flag = False
-    state.different_step = step  # a re-added UAV is layered with this step
-    for bot_index in selected_indexes:
-        if bot_index < len(state.different_height):
-            state.different_height[bot_index] = height + step * bot_index
-    print(
-        "[different] updated different_height",
-        state.different_height,
-        "for indexes",
-        selected_indexes,
-    )
-    # Height only, for EVERY selected UAV -- idle, on a goal, loitering, in a
-    # search/split, anything. No task is assigned and no position is sent, so
-    # whatever a UAV is doing carries on untouched (its own commands already
-    # use the new different_height[i]). The altitude-only command is sent to
-    # all of them because once ArduPlane has received one, it ignores the
-    # height of later position commands (SITL, Plane 4.8: asked 140 m by
-    # simple_goto, stayed at the 120 m of the earlier altitude-only command).
+    new = heights.ladder(base, step, selected_uav_ids, state.pos_array)
+    heights.set_heights(new)
+    connected = [int(u) for u in state.pos_array]
+    absent = sorted(u for u in new if u not in connected)
+    print("[different] heights:", heights.describe(new))
+    if absent:
+        print(
+            "[different] UAV",
+            ",".join(str(u) for u in absent),
+            "not connected -- its height is kept for when it connects",
+        )
+    # The altitude-only command goes to every selected UAV that is connected
+    # because once ArduPlane has received one, it ignores the height of later
+    # position commands (SITL, Plane 4.8: asked 140 m by simple_goto, stayed
+    # at the 120 m of the earlier altitude-only command).
     if state.master_flag:
         request_altitude_change(
-            [
-                (i, state.different_height[i])
-                for i in selected_indexes
-                if i < len(state.different_height)
-            ]
+            [(connected.index(u), h) for u, h in sorted(new.items()) if u in connected]
         )
     return True
 
@@ -126,7 +107,10 @@ def _listen_for_altitude_acks(vehicle):
 
 def _send_altitude_change(vehicle, target_alt):
     """Altitude only -- no position is sent, so nothing can move the aircraft
-    sideways. param3 (climb rate) 0 = autopilot default."""
+    sideways. param3 = 0 is the fastest climb: Plane 4.5.6 (GCS_Mavlink.cpp)
+    replaces 0 with a 1000 m/s slew, an instant step of the altitude demand;
+    a positive value only slows it. A slow climb comes from position
+    commands resent every tick, not from this one -- see uav/goto.py."""
     _listen_for_altitude_acks(vehicle)
     msg = vehicle.message_factory.command_int_encode(
         vehicle._master.target_system,
@@ -258,22 +242,22 @@ def _drive_altitude_task(i, b, task, completed):
     already is. (This used to simple_goto the bot's (x, y), which could be an
     old bot position or a point on the loiter circle, so the aircraft could be
     moved somewhere nobody planned.) Completes once the real altitude is
-    within ALTITUDE_TOLERANCE_M of different_height[i]. Not in GUIDED: nothing
-    is sent and the task ends, with a message."""
+    within ALTITUDE_TOLERANCE_M of the UAV's height (heights.py). Not in
+    GUIDED, or no height given: nothing is sent and the task ends."""
     # The plotted bot just holds where it is (as before); the aircraft no
     # longer follows it.
     cmd = cvg.goal_area_cvg(i, b, (b.x, b.y))
     cmd += disp_field(b, neighbourhood_radius=100)
     cmd.exec(b)
-    if not (
-        state.master_flag
-        and i < len(state.vehicles)
-        and i < len(state.different_height)
-    ):
+    if not (state.master_flag and i < len(state.vehicles)):
         return
     vehicle = state.vehicles[i]
     uav = state.pos_array[i] if i < len(state.pos_array) else i
-    target_alt = state.different_height[i]
+    target_alt = heights.operator_height(uav)
+    if target_alt is None:
+        completed.append(i)
+        print(f"[altitude-task] UAV {uav}: no height given -- nothing sent")
+        return
     now = time.monotonic()
     started = task.setdefault("started", now)
     try:

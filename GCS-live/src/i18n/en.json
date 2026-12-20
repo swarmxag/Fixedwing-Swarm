@@ -29,9 +29,24 @@
   },
   "UAVOpButtonGrp": {
     "armMotors": "Arm motors",
+    "autoPan": "Keep this UAV centred on the map",
+    "autoPanNeedsOne": "Select exactly one UAV to follow it on the map",
+    "broadcast": "All UAVs (broadcast)",
+    "cancel": "Cancel",
+    "confirmBody": {
+      "disarm": "The motors stop immediately. An airborne aircraft will fall.",
+      "generic": "This cannot be undone from the GCS.",
+      "reboot": "The autopilot restarts. An airborne aircraft loses guidance until it comes back up.",
+      "remove": "The UAVs are dropped from the list. They are not commanded in any way, and will reappear if they are still transmitting.",
+      "shutdown": "The autopilots shut down and cannot be restarted from the GCS - each aircraft has to be power-cycled by hand."
+    },
+    "confirmTitle": "{{action}} on {{count}} UAV?",
+    "confirmTitle_plural": "{{action}} on {{count}} UAVs?",
     "disarmMotors": "Disarm motors",
     "flashLights": "Flash lights",
+    "flight": "Flight",
     "land": "Land",
+    "more": "More actions",
     "positionHold": "Position hold",
     "powerOff": "Power off",
     "powerOn": "Power on",
@@ -40,8 +55,13 @@
     "removeItemsMarkedGone": "Remove items marked as gone",
     "removeSelectedItems": "Remove selected items",
     "returnToHome": "Return to home",
+    "selectFirst": "Select a UAV first",
+    "selection": "Selection",
+    "selectionCount": "{{count}} UAV",
+    "selectionCount_plural": "{{count}} UAVs",
     "sleep": "Sleep",
-    "takeOff": "Takeoff"
+    "takeOff": "Takeoff",
+    "takeoffSettings": "Takeoff heights and terrain check"
   },
   "UAVStatus": {
     "noConnected": "There are no connected UAVs at the moment"
@@ -67,6 +87,26 @@
   "fitAllFeaturesButton": {
     "fitAllDrones": "Fit all drones",
     "fitAllFeatures": "Fit all features"
+  },
+  "flightMode": {
+    "auto": "Auto",
+    "fbwa": "FBWA",
+    "groups": {
+      "plane": "Fixed-wing flight modes",
+      "vtol": "VTOL flight modes"
+    },
+    "guided": "Guided",
+    "heading": "Mode",
+    "manual": "Manual",
+    "mixed": "Mode - mixed",
+    "other": "Mode - {{mode}}",
+    "qhover": "QHover",
+    "qland": "QLand",
+    "qloiter": "QLoiter",
+    "qrtl": "QRTL",
+    "rth": "Return",
+    "tooltip": "Flight mode reported by the aircraft: {{mode}}",
+    "unknown": "not reported"
   },
   "fullScreen": {
     "exit": "Exit full screen mode",
@@ -260,6 +300,19 @@
   },
   "sidebar": {
     "missionType": "Mission type: ({{missionType}})"
+  },
+  "takeoffSettings": {
+    "altitude": "First UAV height",
+    "altitudeHelp": "Height above home that the lowest UAV climbs to.",
+    "calculate": "Calculate",
+    "difference": "Height between UAVs",
+    "differenceExample": "The 2nd UAV climbs to {{second}} m, the 3rd to {{third}} m.",
+    "differenceHelp": "Each UAV climbs this much higher than the one before it.",
+    "subtitle": "Used by the next takeoff of the selected UAVs.",
+    "terrain": "Terrain safety",
+    "terrainAgainst": "Checked against {{altitude}} m",
+    "terrainNeedsAltitude": "Enter a height above 0 first",
+    "title": "Takeoff heights"
   },
   "toolbox": {
     "averagingInProgress": "{{number}} in progress",

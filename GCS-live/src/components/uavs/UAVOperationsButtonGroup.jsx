@@ -4,62 +4,116 @@ import React from 'react';
 import { withTranslation } from 'react-i18next';
 import { connect } from 'react-redux';
 import { bindActionCreators } from '@reduxjs/toolkit';
+import { bindTrigger, usePopupState } from 'material-ui-popup-state/hooks';
 
+import Box from '@material-ui/core/Box';
+import Button from '@material-ui/core/Button';
+import Chip from '@material-ui/core/Chip';
+import Dialog from '@material-ui/core/Dialog';
+import DialogActions from '@material-ui/core/DialogActions';
+import DialogContent from '@material-ui/core/DialogContent';
+import DialogContentText from '@material-ui/core/DialogContentText';
+import DialogTitle from '@material-ui/core/DialogTitle';
+import Divider from '@material-ui/core/Divider';
 import IconButton from '@material-ui/core/IconButton';
-import Checkbox from '@material-ui/core/Checkbox';
-import Moon from '@material-ui/icons/NightsStay';
-import messageHub from '~/message-hub';
+import ListItemIcon from '@material-ui/core/ListItemIcon';
+import Menu from '@material-ui/core/Menu';
+import MenuItem from '@material-ui/core/MenuItem';
+import Typography from '@material-ui/core/Typography';
+import { makeStyles } from '@material-ui/core/styles';
+
+import Assignment from '@material-ui/icons/Assignment';
 import Clear from '@material-ui/icons/Clear';
 import Delete from '@material-ui/icons/Delete';
-import Assignment from '@material-ui/icons/Assignment';
 import FlightLand from '@material-ui/icons/FlightLand';
 import FlightTakeoff from '@material-ui/icons/FlightTakeoff';
-import Functions from '@material-ui/icons/Functions';
-import Home from '@material-ui/icons/Home';
-import PowerSettingsNew from '@material-ui/icons/PowerSettingsNew';
+import GpsFixed from '@material-ui/icons/GpsFixed';
+import MoreVert from '@material-ui/icons/MoreVert';
 import PlayArrow from '@material-ui/icons/PlayArrow';
+import PowerSettingsNew from '@material-ui/icons/PowerSettingsNew';
 import Refresh from '@material-ui/icons/Refresh';
-import GuidedMode from '@material-ui/icons/Bookmark';
-import AutoMode from '@material-ui/icons/Autorenew';
+import Tune from '@material-ui/icons/Tune';
+
 import { TooltipWithContainerFromContext as Tooltip } from '~/containerContext';
 
 import Colors from '~/components/colors';
 import ToolbarDivider from '~/components/ToolbarDivider';
+import FlightModeSelector from '~/components/uavs/FlightModeSelector';
+import TakeoffSettingsPopover from '~/components/uavs/TakeoffSettingsPopover';
 
 import {
   requestRemovalOfUAVsByIds,
   requestRemovalOfUAVsMarkedAsGone,
 } from '~/features/uavs/actions';
-import {
-  openUAVDetailsDialog,
-  setMissionFromServer,
-} from '~/features/uavs/details';
+import { openUAVDetailsDialog } from '~/features/uavs/details';
 import {
   createUAVOperationThunks,
   getTakeOff,
   getTakeOffDiff,
 } from '~/utils/messaging';
+import { getPreferredCommunicationChannelIndex } from '~/features/mission/selectors';
 import {
-  getLandingMissionId,
-  getPreferredCommunicationChannelIndex,
-} from '~/features/mission/selectors';
-import { getUAVIdList } from '~/features/uavs/selectors';
+  getFlightModesOfSelectedUAVs,
+  getUAVIdList,
+} from '~/features/uavs/selectors';
 import { updateAutoPanSettings, stopAutoPan } from '~/features/map/autopan';
-import { getFeatureById } from '~/features/map-features/selectors';
 import { showNotification } from '~/features/snackbar/slice';
 import { MessageSemantics } from '~/features/snackbar/types';
 import {
   changeTakeOffAlt,
   changeTakeOffAltDiff,
 } from '~/features/uav-control/slice';
-import {
-  createNewSavedLocation,
-  editSavedLocation,
-} from '~/features/saved-locations/actions';
-import { FormControl, Input, InputLabel } from '@material-ui/core';
-import { changeGridSpacing, setTimerRunning } from '~/features/swarm/slice';
-import { showError } from '~/features/snackbar/actions';
 import { requestTerrainCalculation } from '~/features/terrain-safety/request';
+
+const useStyles = makeStyles((theme) => ({
+  group: {
+    alignItems: 'center',
+    display: 'flex',
+    gap: theme.spacing(0.5),
+  },
+
+  groupLabel: {
+    fontSize: '0.625rem',
+    fontWeight: 600,
+    letterSpacing: '0.1em',
+    lineHeight: 1,
+    marginBottom: theme.spacing(0.5),
+    textTransform: 'uppercase',
+    whiteSpace: 'nowrap',
+  },
+
+  labelledGroup: {
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+  },
+
+  actionButton: {
+    fontSize: '0.75rem',
+    fontWeight: 600,
+    whiteSpace: 'nowrap',
+  },
+
+  destructive: {
+    color: Colors.error,
+  },
+}));
+
+/**
+ * Actions that are irreversible, or that would drop an airborne aircraft out of
+ * the sky, and therefore ask before they run. Keyed by the id used below.
+ */
+const CONFIRMABLE = new Set(['disarm', 'reboot', 'shutdown', 'remove']);
+
+/**
+ * Flight-mode segment ids whose operation in `OPERATION_MAP` is named something
+ * else. Every other segment id (qhover, qloiter, qland, qrtl, manual, fbwa,
+ * guided) is already the operation name, so it needs no entry here.
+ */
+const MODE_OPERATIONS = {
+  auto: 'automode',
+  rth: 'returnToHome',
+};
 
 /**
  * Main toolbar for controlling the UAVs.
@@ -68,6 +122,7 @@ import { requestTerrainCalculation } from '~/features/terrain-safety/request';
 const UAVOperationsButtonGroup = ({
   broadcast,
   dispatch,
+  flightModes,
   hideSeparators,
   openUAVDetailsDialog,
   requestRemovalOfUAVsByIds,
@@ -77,21 +132,37 @@ const UAVOperationsButtonGroup = ({
   startSeparator,
   t,
   autopan,
-  landingFeature,
   changeAlt,
   changeAltDiff,
-  startTimer,
   takeoffAlts,
   takeoffAltDiff,
 }) => {
+  const classes = useStyles();
   const isSelectionEmpty = isEmpty(selectedUAVIds) && !broadcast;
   const isSelectionSingle = selectedUAVIds.length === 1 && !broadcast;
+  const isCompact = size === 'small';
+  const isFollowingSelection = selectedUAVIds[0] === autopan.uavid;
 
+  const [pendingAction, setPendingAction] = React.useState(null);
+
+  const takeoffSettingsPopupState = usePopupState({
+    variant: 'popover',
+    popupId: 'uav-takeoff-settings',
+  });
+  const overflowPopupState = usePopupState({
+    variant: 'popover',
+    popupId: 'uav-more-actions',
+  });
+
+  // Auto-pan does not survive a remount of the toolbar: the map would keep
+  // following a UAV with nothing left to switch it off. Deliberately runs on
+  // mount only, so the dependencies are not listed.
+  const isAutoPanOnMount = React.useRef(autopan.isAutoPan);
   React.useEffect(() => {
-    // dispatch(showError(`${selectedUAVIds.length}`));
-    if (!autopan.isAutoPan) return;
-    dispatch(stopAutoPan());
-  }, []);
+    if (isAutoPanOnMount.current) {
+      dispatch(stopAutoPan());
+    }
+  }, [dispatch]);
 
   const handleAutoPan = () => {
     const uavid = selectedUAVIds[0];
@@ -99,23 +170,11 @@ const UAVOperationsButtonGroup = ({
       dispatch(stopAutoPan());
       return;
     }
-    dispatch(
-      updateAutoPanSettings({ uavid: selectedUAVIds[0], isAutoPan: true })
-    );
+
+    dispatch(updateAutoPanSettings({ uavid, isAutoPan: true }));
   };
 
-  const {
-    reset,
-    returnToHome,
-    shutdown,
-    turnMotorsOff,
-    turnMotorsOn,
-    guided,
-    automode,
-    takeOff,
-    qloiter,
-    land,
-  } = bindActionCreators(
+  const uavOperations = bindActionCreators(
     createUAVOperationThunks({
       getTargetedUAVIds(state) {
         return broadcast ? getUAVIdList(state) : selectedUAVIds;
@@ -137,8 +196,21 @@ const UAVOperationsButtonGroup = ({
     dispatch
   );
 
-  const fontSize = size === 'small' ? 'small' : 'medium';
+  const { reset, shutdown, turnMotorsOff, turnMotorsOn, takeOff, land } =
+    uavOperations;
+
+  const fontSize = isCompact ? 'small' : 'medium';
   const iconSize = size;
+
+  // One handler for every mode segment, so the mode group has a single entry
+  // point into the operation thunks. A segment id is the name of its operation,
+  // which is why adding a mode needs no change here.
+  const handleModeChange = (mode) => {
+    const run = uavOperations[MODE_OPERATIONS[mode] ?? mode];
+    if (run) {
+      run();
+    }
+  };
 
   // "Calculate": the Takeoff input becomes the terrain-safety altitude of every
   // UAV (nothing is flown). The Takeoff button itself no longer changes it.
@@ -170,230 +242,343 @@ const UAVOperationsButtonGroup = ({
     );
   };
 
+  const removeUAVs = () => {
+    if (isSelectionEmpty) {
+      requestRemovalOfUAVsMarkedAsGone();
+    } else {
+      requestRemovalOfUAVsByIds(selectedUAVIds);
+    }
+  };
+
+  // Every overflow entry in one table, so the menu, the confirmation copy and
+  // the handler cannot drift apart.
+  const overflowActions = [
+    {
+      id: 'arm',
+      label: t('UAVOpButtonGrp.armMotors'),
+      icon: <PlayArrow fontSize='small' htmlColor={Colors.warning} />,
+      disabled: isSelectionEmpty,
+      run: turnMotorsOn,
+    },
+    {
+      id: 'disarm',
+      label: t('UAVOpButtonGrp.disarmMotors'),
+      icon: <Clear fontSize='small' htmlColor={Colors.warning} />,
+      disabled: isSelectionEmpty,
+      run: turnMotorsOff,
+    },
+    { id: 'divider-1', divider: true },
+    {
+      id: 'properties',
+      label: t('UAVOpButtonGrp.properties'),
+      icon: <Assignment fontSize='small' />,
+      disabled: !isSelectionSingle,
+      run: () => openUAVDetailsDialog(selectedUAVIds[0]),
+    },
+    { id: 'divider-2', divider: true },
+    {
+      id: 'reboot',
+      label: t('UAVOpButtonGrp.reboot'),
+      icon: <Refresh fontSize='small' htmlColor={Colors.error} />,
+      disabled: isSelectionEmpty,
+      danger: true,
+      run: reset,
+    },
+    {
+      id: 'shutdown',
+      label: t('UAVOpButtonGrp.powerOff'),
+      icon: <PowerSettingsNew fontSize='small' htmlColor={Colors.error} />,
+      disabled: isSelectionEmpty,
+      danger: true,
+      run: shutdown,
+    },
+    {
+      id: 'remove',
+      label: isSelectionEmpty
+        ? t('UAVOpButtonGrp.removeItemsMarkedGone')
+        : t('UAVOpButtonGrp.removeSelectedItems'),
+      icon: <Delete fontSize='small' />,
+      run: removeUAVs,
+    },
+  ];
+
+  const runOverflowAction = (action) => {
+    overflowPopupState.close();
+    if (CONFIRMABLE.has(action.id)) {
+      setPendingAction(action);
+    } else {
+      action.run();
+    }
+  };
+
+  const confirmPendingAction = () => {
+    pendingAction?.run();
+    setPendingAction(null);
+  };
+
+  const targetCount = broadcast ? undefined : selectedUAVIds.length;
+
   return (
     <>
       {!hideSeparators && startSeparator && (
         <ToolbarDivider orientation='vertical' />
       )}
 
-      <Tooltip content={t('UAVOpButtonGrp.takeOff')}>
-        <IconButton
-          disabled={isSelectionEmpty}
-          size={iconSize}
-          onClick={takeOff}
-        >
-          <FlightTakeoff fontSize={fontSize} />
-        </IconButton>
-      </Tooltip>
-      <FormControl variant='standard'>
-        {/*<InputLabel htmlFor='takeoff-alt'>Takeoff Altitude</InputLabel>*/}
-        <Input
-          name='takeoff-alt'
-          type='number'
-          inputMode='numeric'
-          placeholder='Takeoff'
-          value={Number.isFinite(takeoffAlts) ? takeoffAlts : ''}
-          onChange={({ target: { value } }) => changeAlt(parseInt(value))}
-        />
-      </FormControl>
-      <Tooltip content='Height difference between UAVs at the first guided point: takeoff height + UAV position x difference'>
-        <FormControl variant='standard' style={{ marginLeft: 8, width: 64 }}>
-          <Input
-            name='takeoff-alt-diff'
-            type='number'
-            inputMode='numeric'
-            placeholder='Diff'
-            value={Number.isFinite(takeoffAltDiff) ? takeoffAltDiff : ''}
-            onChange={({ target: { value } }) =>
-              changeAltDiff(parseFloat(value))
-            }
-          />
-        </FormControl>
-      </Tooltip>
-      <Tooltip content='Calculate terrain for the takeoff altitude (all UAVs)'>
-        <IconButton
-          disabled={!isTakeoffAltValid}
-          size={iconSize}
-          onClick={calculateTerrain}
-        >
-          <Functions fontSize={fontSize} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip content={'Land Mission'}>
-        <IconButton disabled={isSelectionEmpty} size={iconSize} onClick={land}>
-          <FlightLand fontSize={fontSize} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip content={'QLoiter Mode'}>
-        <IconButton
-          disabled={isSelectionEmpty}
-          size={iconSize}
-          onClick={qloiter}
-        >
-          <GuidedMode fontSize={fontSize} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip content={'Guided Mode'}>
-        <IconButton
-          disabled={isSelectionEmpty}
-          size={iconSize}
-          onClick={guided}
-        >
-          <Moon fontSize={fontSize} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip content={'Auto Mode'}>
-        <IconButton
-          disabled={isSelectionEmpty}
-          size={iconSize}
-          onClick={automode}
-        >
-          <AutoMode fontSize={fontSize} />
-        </IconButton>
-      </Tooltip>
-
-      <Tooltip content={t('UAVOpButtonGrp.returnToHome')}>
-        <IconButton
-          disabled={isSelectionEmpty}
-          size={iconSize}
-          onClick={returnToHome}
-        >
-          <Home fontSize={fontSize} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip content={'Auto Pan'}>
-        <Checkbox
-          disabled={!isSelectionSingle}
-          size={iconSize}
-          onClick={handleAutoPan}
-          checked={selectedUAVIds[0] === autopan.uavid}
-        />
-      </Tooltip>
-
-      {/* {!hideSeparators && <ToolbarDivider orientation='vertical' />} */}
-
-      {size !== 'small' && (
+      {!isCompact && (
         <>
-          <Tooltip content={t('UAVOpButtonGrp.properties')}>
-            <IconButton
-              disabled={!isSelectionSingle}
-              size={iconSize}
-              onClick={() => openUAVDetailsDialog(selectedUAVIds[0])}
+          <Box className={classes.labelledGroup} mx={0.5}>
+            <Typography
+              className={classes.groupLabel}
+              color='textSecondary'
+              component='span'
+              variant='caption'
             >
-              <Assignment />
-            </IconButton>
-          </Tooltip>
+              {t('UAVOpButtonGrp.selection')}
+            </Typography>
+            <Chip
+              label={
+                broadcast
+                  ? t('UAVOpButtonGrp.broadcast')
+                  : t('UAVOpButtonGrp.selectionCount', {
+                      count: selectedUAVIds.length,
+                    })
+              }
+              size='small'
+              variant='outlined'
+            />
+          </Box>
+
+          {!hideSeparators && <ToolbarDivider orientation='vertical' />}
         </>
       )}
 
-      {!hideSeparators && <ToolbarDivider orientation='vertical' />}
-
-      <Tooltip content={t('UAVOpButtonGrp.armMotors')}>
-        <IconButton
-          disabled={isSelectionEmpty}
-          size={iconSize}
-          onClick={() => {
-            turnMotorsOn();
-            startTimer();
-          }}
-        >
-          <PlayArrow
-            fontSize={fontSize}
-            htmlColor={isSelectionEmpty ? undefined : Colors.warning}
-          />
-        </IconButton>
-      </Tooltip>
-
-      <Tooltip content={t('UAVOpButtonGrp.disarmMotors')}>
-        <IconButton
-          disabled={isSelectionEmpty}
-          size={iconSize}
-          onClick={turnMotorsOff}
-        >
-          <Clear
-            fontSize={fontSize}
-            htmlColor={isSelectionEmpty ? undefined : Colors.warning}
-          />
-        </IconButton>
-      </Tooltip>
-
-      {!hideSeparators && <ToolbarDivider orientation='vertical' />}
-
-      {/* <Tooltip content={t('UAVOpButtonGrp.powerOn')}>
-        <IconButton
-          disabled={isSelectionEmpty}
-          size={iconSize}
-          onClick={wakeUp}
-        >
-          <Bolt
-            htmlColor={isSelectionEmpty ? undefined : Colors.success}
-            fontSize={fontSize}
-          />
-        </IconButton>
-      </Tooltip>
-
-      <Tooltip content={t('UAVOpButtonGrp.sleep')}>
-        <IconButton disabled={isSelectionEmpty} size={iconSize} onClick={sleep}>
-          <Moon
-            htmlColor={isSelectionEmpty ? undefined : Colors.warning}
-            fontSize={fontSize}
-          />
-        </IconButton>
-      </Tooltip> */}
-
-      <Tooltip content={t('UAVOpButtonGrp.reboot')}>
-        <IconButton disabled={isSelectionEmpty} size={iconSize} onClick={reset}>
-          <Refresh
-            htmlColor={isSelectionEmpty ? undefined : Colors.error}
-            fontSize={fontSize}
-          />
-        </IconButton>
-      </Tooltip>
-
-      <Tooltip content={t('UAVOpButtonGrp.powerOff')}>
-        <IconButton
-          disabled={isSelectionEmpty}
-          size={iconSize}
-          onClick={shutdown}
-        >
-          <PowerSettingsNew
-            htmlColor={isSelectionEmpty ? undefined : Colors.error}
-            fontSize={fontSize}
-          />
-        </IconButton>
-      </Tooltip>
-
-      {size !== 'small' && (
-        <>
-          {!hideSeparators && <ToolbarDivider orientation='vertical' />}
+      <Box className={classes.labelledGroup} mx={0.5}>
+        {!isCompact && (
+          <Typography
+            className={classes.groupLabel}
+            color='textSecondary'
+            component='span'
+            variant='caption'
+          >
+            {t('UAVOpButtonGrp.flight')}
+          </Typography>
+        )}
+        <Box className={classes.group}>
+          <Tooltip
+            content={
+              isSelectionEmpty
+                ? t('UAVOpButtonGrp.selectFirst')
+                : t('UAVOpButtonGrp.takeOff')
+            }
+          >
+            <Box>
+              {isCompact ? (
+                <IconButton
+                  aria-label={t('UAVOpButtonGrp.takeOff')}
+                  disabled={isSelectionEmpty}
+                  size={iconSize}
+                  onClick={takeOff}
+                >
+                  <FlightTakeoff fontSize={fontSize} />
+                </IconButton>
+              ) : (
+                <Button
+                  className={classes.actionButton}
+                  disabled={isSelectionEmpty}
+                  size='small'
+                  startIcon={<FlightTakeoff />}
+                  variant='outlined'
+                  onClick={takeOff}
+                >
+                  {t('UAVOpButtonGrp.takeOff')}
+                </Button>
+              )}
+            </Box>
+          </Tooltip>
 
           <Tooltip
             content={
               isSelectionEmpty
-                ? t('UAVOpButtonGrp.removeItemsMarkedGone')
-                : t('UAVOpButtonGrp.removeSelectedItems')
+                ? t('UAVOpButtonGrp.selectFirst')
+                : t('UAVOpButtonGrp.land')
             }
           >
-            <IconButton
-              size={iconSize}
-              onClick={() => {
-                isSelectionEmpty
-                  ? requestRemovalOfUAVsMarkedAsGone()
-                  : requestRemovalOfUAVsByIds(selectedUAVIds);
-              }}
-            >
-              <Delete />
-            </IconButton>
+            <Box>
+              {isCompact ? (
+                <IconButton
+                  aria-label={t('UAVOpButtonGrp.land')}
+                  disabled={isSelectionEmpty}
+                  size={iconSize}
+                  onClick={land}
+                >
+                  <FlightLand fontSize={fontSize} />
+                </IconButton>
+              ) : (
+                <Button
+                  className={classes.actionButton}
+                  disabled={isSelectionEmpty}
+                  size='small'
+                  startIcon={<FlightLand />}
+                  variant='outlined'
+                  onClick={land}
+                >
+                  {t('UAVOpButtonGrp.land')}
+                </Button>
+              )}
+            </Box>
           </Tooltip>
-        </>
-      )}
+        </Box>
+      </Box>
+
+      {!hideSeparators && <ToolbarDivider orientation='vertical' />}
+
+      <Box mx={0.5}>
+        <FlightModeSelector
+          disabled={isSelectionEmpty}
+          mixed={flightModes.mixed}
+          showLabel={!isCompact}
+          size={size}
+          value={flightModes.mode}
+          onChange={handleModeChange}
+        />
+      </Box>
+
+      {!hideSeparators && <ToolbarDivider orientation='vertical' />}
+
+      <Tooltip
+        content={
+          isSelectionSingle
+            ? t('UAVOpButtonGrp.autoPan')
+            : t('UAVOpButtonGrp.autoPanNeedsOne')
+        }
+      >
+        <Box>
+          <IconButton
+            aria-label={t('UAVOpButtonGrp.autoPan')}
+            aria-pressed={isFollowingSelection}
+            color={isFollowingSelection ? 'primary' : 'default'}
+            disabled={!isSelectionSingle}
+            size={iconSize}
+            onClick={handleAutoPan}
+          >
+            <GpsFixed fontSize={fontSize} />
+          </IconButton>
+        </Box>
+      </Tooltip>
+
+      <Tooltip content={t('UAVOpButtonGrp.takeoffSettings')}>
+        <IconButton
+          aria-label={t('UAVOpButtonGrp.takeoffSettings')}
+          size={iconSize}
+          {...bindTrigger(takeoffSettingsPopupState)}
+        >
+          <Tune fontSize={fontSize} />
+        </IconButton>
+      </Tooltip>
+
+      <Tooltip content={t('UAVOpButtonGrp.more')}>
+        <IconButton
+          aria-label={t('UAVOpButtonGrp.more')}
+          size={iconSize}
+          {...bindTrigger(overflowPopupState)}
+        >
+          <MoreVert fontSize={fontSize} />
+        </IconButton>
+      </Tooltip>
+
+      <TakeoffSettingsPopover
+        altitude={takeoffAlts}
+        altitudeDifference={takeoffAltDiff}
+        isAltitudeValid={isTakeoffAltValid}
+        popupState={takeoffSettingsPopupState}
+        onCalculateTerrain={calculateTerrain}
+        onChangeAltitude={changeAlt}
+        onChangeAltitudeDifference={changeAltDiff}
+      />
+
+      <Menu
+        anchorEl={overflowPopupState.anchorEl}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        getContentAnchorEl={null}
+        open={overflowPopupState.isOpen}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        onClose={overflowPopupState.close}
+      >
+        {overflowActions.map((action) =>
+          action.divider ? (
+            <Divider key={action.id} />
+          ) : (
+            <MenuItem
+              key={action.id}
+              disabled={action.disabled}
+              onClick={() => runOverflowAction(action)}
+            >
+              <ListItemIcon style={{ minWidth: 36 }}>
+                {action.icon}
+              </ListItemIcon>
+              <Typography
+                className={action.danger ? classes.destructive : undefined}
+                variant='inherit'
+              >
+                {action.label}
+              </Typography>
+            </MenuItem>
+          )
+        )}
+      </Menu>
+
+      <Dialog
+        maxWidth='xs'
+        open={Boolean(pendingAction)}
+        onClose={() => setPendingAction(null)}
+      >
+        <DialogTitle>
+          {t('UAVOpButtonGrp.confirmTitle', {
+            action: pendingAction?.label ?? '',
+            count: targetCount ?? 0,
+          })}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {t(`UAVOpButtonGrp.confirmBody.${pendingAction?.id ?? 'generic'}`, {
+              defaultValue: t('UAVOpButtonGrp.confirmBody.generic'),
+            })}
+          </DialogContentText>
+          {!broadcast && selectedUAVIds.length > 0 && (
+            <Typography color='textSecondary' variant='caption'>
+              {selectedUAVIds.join(' \u00B7 ')}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPendingAction(null)}>
+            {t('UAVOpButtonGrp.cancel')}
+          </Button>
+          <Button
+            autoFocus
+            style={{ color: Colors.error }}
+            onClick={confirmPendingAction}
+          >
+            {pendingAction?.label ?? ''}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 };
 
 UAVOperationsButtonGroup.propTypes = {
+  autopan: PropTypes.shape({
+    isAutoPan: PropTypes.bool,
+    uavid: PropTypes.string,
+  }),
   broadcast: PropTypes.bool,
   dispatch: PropTypes.func,
+  flightModes: PropTypes.shape({
+    mixed: PropTypes.bool,
+    mode: PropTypes.string,
+    perUAV: PropTypes.array,
+  }),
   openUAVDetailsDialog: PropTypes.func,
   requestRemovalOfUAVsByIds: PropTypes.func,
   requestRemovalOfUAVsMarkedAsGone: PropTypes.func,
@@ -402,24 +587,17 @@ UAVOperationsButtonGroup.propTypes = {
   size: PropTypes.oneOf(['small', 'medium']),
   startSeparator: PropTypes.bool,
   t: PropTypes.func,
-  landingFeature: PropTypes.func,
   changeAlt: PropTypes.func,
   changeAltDiff: PropTypes.func,
   takeoffAlts: PropTypes.number,
   takeoffAltDiff: PropTypes.number,
-  startTimer: PropTypes.func,
 };
 
 export default connect(
   // mapStateToProps
   (state) => ({
     autopan: state.map.autopan,
-    landingFeature: () => {
-      const landingMissionId = getLandingMissionId(state);
-      const landingFeature = getFeatureById(state, landingMissionId);
-      if (landingFeature === undefined) return [];
-      return landingFeature?.points;
-    },
+    flightModes: getFlightModesOfSelectedUAVs(state),
     takeoffAlts: getTakeOff(state),
     takeoffAltDiff: getTakeOffDiff(state),
   }),
@@ -439,7 +617,6 @@ export default connect(
     changeAltDiff(diff) {
       dispatch(changeTakeOffAltDiff(diff));
     },
-    startTimer: () => dispatch(setTimerRunning(true)),
     dispatch,
   })
 )(withTranslation()(UAVOperationsButtonGroup));

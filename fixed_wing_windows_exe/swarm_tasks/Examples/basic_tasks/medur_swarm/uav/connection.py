@@ -11,7 +11,8 @@ from dronekit import connect
 import locatePosition
 
 from medur_swarm import config, state
-from medur_swarm.uav import link_monitor
+from medur_swarm.uav import link_monitor, loiter
+from medur_swarm.uav.own_link import vehicle_class_for
 from medur_swarm.uav.network import NetworkIP
 
 # print("ip", NetworkIP.get_ip())
@@ -53,6 +54,7 @@ def _connect_one(slot, sys_id, port, heartbeat_timeout):
             baud=115200,
             heartbeat_timeout=heartbeat_timeout,
             source_system=253,
+            vehicle_class=vehicle_class_for(sys_id),
         )
     except Exception as e:
         return slot, sys_id, endpoint, None, e, time.monotonic() - started
@@ -184,12 +186,19 @@ def _run_connection_cycle():
         f"unavailable={len(failed)} {failed} pos_array={state.pos_array}"
     )
 
-    # After ALL connections, so every drone counts toward the loiter radius.
-    loiter = []
-    for vehicle in state.vehicles:
-        loiter.append(abs(float(vehicle.parameters["WP_LOITER_RAD"])))
-    radius = max(loiter) if loiter else config.UAV_DEFAULT_LOITER_RADIUS_M
-    state._loiter_radius = radius
+    # Wait for each aircraft's parameter download (as the old WP_LOITER_RAD
+    # read here did), so its own loiter radius is known before any command;
+    # then show it. No default: an unknown radius is reported, not guessed.
+    for k, vehicle in enumerate(state.vehicles):
+        try:
+            vehicle.parameters.wait_ready(timeout=30, raise_exception=False)
+        except Exception as e:
+            print("[connect] parameter download wait failed", e)
+        radius = loiter.signed_radius_m(k)
+        print(
+            f"[connect] UAV {state.pos_array[k]} WP_LOITER_RAD = "
+            + (f"{radius:.0f} m" if radius is not None else "NOT KNOWN")
+        )
 
     print(len(state.vehicles))
     link_monitor.start()

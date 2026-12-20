@@ -16,9 +16,10 @@ from swarm_tasks.controllers.command import Cmd
 from swarm_tasks.modules.dispersion import disp_field
 from swarm_tasks.tasks import area_coverage as cvg
 
-from medur_swarm import config, state
+from medur_swarm import config, heights, state
 from medur_swarm.utils import read_specific_line
-from medur_swarm.uav import airborne
+from medur_swarm.uav import airborne, loiter
+from medur_swarm.uav.goto import send_goto
 from medur_swarm.uav.telemetry import (
     live_gps_plot_points,
     print_sim_vs_real_latlon_with_bot,
@@ -78,17 +79,22 @@ def lookahead_distance_m(i):
     """How far ahead of the BOT the UAV's waypoint sits, in metres:
     config.UAV_LOOKAHEAD_M, or this UAV's live WP_LOITER_RAD plus
     UAV_LOOKAHEAD_RADIUS_MARGIN_M when unset, so the target stays well outside
-    the circle ArduPlane would orbit it at."""
-    return config.UAV_LOOKAHEAD_M or (
-        _uav_loiter_radius_m(i) + config.UAV_LOOKAHEAD_RADIUS_MARGIN_M
-    )
+    the circle ArduPlane would orbit it at. None when unset and the aircraft's
+    radius is not known (see uav/loiter.py): no target is made then."""
+    if config.UAV_LOOKAHEAD_M:
+        return config.UAV_LOOKAHEAD_M
+    radius = _uav_loiter_radius_m(i)
+    if radius is None:
+        return None
+    return radius + config.UAV_LOOKAHEAD_RADIUS_MARGIN_M
 
 
 def lookahead_distance_sim(i):
-    """lookahead_distance_m in sim units (half-scale). Was passed the metres
-    value state._loiter_radius directly, which put the waypoint twice as far
-    ahead as intended -- and at the fleet-max radius read once at connect."""
-    return lookahead_distance_m(i) / 2.0
+    """lookahead_distance_m in sim units (half-scale), or None. Was passed the
+    metres value state._loiter_radius directly, which put the waypoint twice as
+    far ahead as intended -- and at the fleet-max radius read once at connect."""
+    distance = lookahead_distance_m(i)
+    return None if distance is None else distance / 2.0
 
 
 def real_uav_avoidance_vector(i):
@@ -141,10 +147,14 @@ def pursuit_target_with_avoidance(i, b, distance=700):
     sim-frame (x, y) suitable to pass straight into
     _drive_vehicle_towards(i, b, guidance_position=...).
 
-    Returns None (the caller then falls back to the bot's raw position)
-    if this UAV has no live GPS fix to pursuit-anchor against.
+    Returns None (the caller then holds the last target it sent) if this UAV
+    has no live GPS fix to pursuit-anchor against, or its loiter radius -- and
+    so the look-ahead distance -- is not known.
     """
     if not state.master_flag or i >= len(state.vehicles):
+        return None
+    distance = lookahead_distance_sim(i)
+    if distance is None:
         return None
     try:
         lat_v = state.vehicles[i].location.global_relative_frame.lat
@@ -157,9 +167,7 @@ def pursuit_target_with_avoidance(i, b, distance=700):
     except Exception as e:
         print("[pursuit-target] telemetry unavailable for vehicle", i, e)
         return None
-    tx, ty = compute_lookahead_target(
-        b.x, b.y, b.theta, rx / 2, ry / 2, distance=lookahead_distance_sim(i)
-    )
+    tx, ty = compute_lookahead_target(b.x, b.y, b.theta, rx / 2, ry / 2, distance=distance)
     # Same collision avoidance search and split add to their own targets.
     avoid_x, avoid_y = real_uav_avoidance_vector(i)
     return (tx + avoid_x, ty + avoid_y)
@@ -486,16 +494,10 @@ def advance_bot_with_uav_pacing(i, b, goal, label="", leash=True):
 
 
 def _uav_loiter_radius_m(i):
-    """The vehicle's active loiter radius (WP_LOITER_RAD), read live so a
-    mid-flight change tracks, with a mission fallback."""
-    if state.master_flag and i < len(state.vehicles):
-        try:
-            radius = abs(float(state.vehicles[i].parameters["WP_LOITER_RAD"]))
-            if radius > 0:
-                return radius
-        except Exception:
-            pass
-    return config.UAV_DEFAULT_LOITER_RADIUS_M
+    """The aircraft's own loiter radius |WP_LOITER_RAD| in metres, read live
+    so a mid-flight change tracks, or None if it is not known. No default
+    (there used to be a config fallback of 400 m): see uav/loiter.py."""
+    return loiter.radius_m(i)
 
 
 def advance_bot_on_loiter_circle(i, b, center):
@@ -507,14 +509,17 @@ def advance_bot_on_loiter_circle(i, b, center):
     GUIDED_CIRCLE_BOT_CATCHUP x the UAV's ground speed so the bot glides onto
     the circle rather than jumping. Read-only towards the aircraft: nothing is
     commanded here. Returns False (caller keeps the ring-point fallback) when
-    the UAV has no GPS fix.
+    the UAV has no GPS fix or its loiter radius is not known.
     """
     positions = live_gps_plot_points()
     if i >= len(positions) or positions[i] is None:
         return False
+    radius = _uav_loiter_radius_m(i)
+    if radius is None:
+        return False
     ux, uy = positions[i]
     cx, cy = center
-    radius_sim = _uav_loiter_radius_m(i) / 2.0  # sim units are half-scale
+    radius_sim = radius / 2.0  # sim units are half-scale
     angle = math.atan2(uy - cy, ux - cx)
     tx = cx + radius_sim * math.cos(angle)
     ty = cy + radius_sim * math.sin(angle)
@@ -541,9 +546,14 @@ def advance_bot_on_loiter_circle(i, b, center):
 
 
 def waypoint_flyby_radius(i, goal, next_goal=None, is_final=False):
-    """Return a fly-by radius that cannot consume the following short leg."""
+    """Return a fly-by radius that cannot consume the following short leg.
+    None for a final point whose UAV's loiter radius is not known: it is then
+    not confirmed (the caller keeps waiting) rather than tested with a guess."""
     if is_final:
-        radius = _uav_loiter_radius_m(i) + config.UAV_FINAL_WAYPOINT_RADIUS_MARGIN_M
+        loiter_radius = _uav_loiter_radius_m(i)
+        if loiter_radius is None:
+            return None
+        radius = loiter_radius + config.UAV_FINAL_WAYPOINT_RADIUS_MARGIN_M
     else:
         radius = config.SEARCH_UAV_FLYBY_RADIUS_M
     if next_goal is not None:
@@ -704,10 +714,8 @@ def uav_reached_waypoint(
 
     distance = uav_distance_to_goal(i, goal)
     if distance is not None:
-        return (
-            bot_reached
-            and distance <= waypoint_flyby_radius(i, goal, next_goal, is_final)
-        ), distance
+        flyby = waypoint_flyby_radius(i, goal, next_goal, is_final)
+        return (bot_reached and flyby is not None and distance <= flyby), distance
     if not state.master_flag:
         return bot_reached, None
         # Live missions must not falsely complete a leg during a telemetry gap.
@@ -735,8 +743,8 @@ def _drive_vehicle_towards(i, b, guidance_position=None):
         lat, lon = locatePosition.cartToGeo(
             state.origin, config.END_DISTANCE, current_position
         )
-        if state.same_alt_flag:
-            point1 = LocationGlobalRelative(lat, lon, state.same_height)
-        else:
-            point1 = LocationGlobalRelative(lat, lon, state.different_height[i])
-        state.vehicles[i].simple_goto(point1)
+        alt = heights.height_for(i)  # operator's, else its own held height
+        if alt is None:
+            return  # no height known at all (no telemetry): send nothing
+        point1 = LocationGlobalRelative(lat, lon, alt)
+        send_goto(state.vehicles[i], point1)  # rate-limited: see uav/goto.py

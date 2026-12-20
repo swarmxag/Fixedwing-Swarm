@@ -145,6 +145,7 @@ def _reconnect(sys_id, old):
     from dronekit import connect
 
     from medur_swarm.uav.connection import connection_string_for_sysid
+    from medur_swarm.uav.own_link import vehicle_class_for
 
     try:
         while state.master_flag:
@@ -163,6 +164,7 @@ def _reconnect(sys_id, old):
                     baud=115200,
                     heartbeat_timeout=config.LINK_RECONNECT_TIMEOUT_S,
                     source_system=253,
+                    vehicle_class=vehicle_class_for(sys_id),
                 )
             except Exception as e:
                 print("[link] UAV", sys_id, "reconnect failed:", repr(e))

@@ -19,6 +19,7 @@ import locatePosition
 
 from medur_swarm import config, state
 from medur_swarm.utils import parse_selected_uav_ids, selected_swarm_indexes
+from medur_swarm.uav import loiter
 from medur_swarm.uav.telemetry import live_gps_plot_points
 from medur_swarm.tasks.runner import (
     assign_goal_tasks,
@@ -309,13 +310,18 @@ def _parse_autogoal(msg_parts):
 
 def _slot_radii(selected_indexes, radii_by_id, radius, direction):
     """Per-slot (|radius|, direction sign) from the table read off the
-    aircraft. A UAV missing from the table (joined after the read) falls back
-    to the largest radius read, with the command's direction, so its circle
-    is never spaced too tight."""
+    aircraft. A UAV missing from the table (joined after the read) uses its
+    own WP_LOITER_RAD as this computer holds it; only if that is not known
+    either does it fall back to the largest radius read, with the command's
+    direction, so its circle is never spaced too tight."""
     radii, directions = [], []
     for i in selected_indexes:
         uav_id = int(state.pos_array[i]) if i < len(state.pos_array) else None
         signed = radii_by_id.get(uav_id)
+        if signed is None or abs(signed) <= 0:
+            signed = loiter.signed_radius_m(i)
+            if signed is not None:
+                print(f"[autogoal] UAV {uav_id} not in the radius table -- using its own {signed:.0f} m")
         if signed is None or abs(signed) <= 0:
             print(
                 f"[autogoal] UAV {uav_id} not in the radius table -- using "

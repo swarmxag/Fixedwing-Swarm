@@ -37,6 +37,11 @@ state = _mod(
     s=None,
     dispatch_running=True,  # this helper IS the running mailbox consumer
     fence_ready=True,  # these test nodes already have a geofence
+    # heights.py (read by the status snapshot): no heights given
+    same_alt_flag=False,
+    same_height=None,
+    uav_heights={},
+    held_heights={},
 )
 _mod("medur_swarm.config", HEARTBEAT_IP=[])
 _mod("medur_swarm.uav", __path__=[])

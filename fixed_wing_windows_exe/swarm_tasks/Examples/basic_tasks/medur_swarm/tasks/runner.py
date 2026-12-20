@@ -18,9 +18,9 @@ import traceback
 
 import locatePosition
 
-from medur_swarm import boundary, config, state
+from medur_swarm import boundary, config, heights, state
 from medur_swarm.communication import lifecycle
-from medur_swarm.uav import link_monitor
+from medur_swarm.uav import link_monitor, loiter
 from medur_swarm.utils import generate_points, read_specific_line
 from medur_swarm.uav.guidance import (
     _drive_vehicle_towards,
@@ -91,18 +91,47 @@ def clear_all_active_tasks():
     print("[goal-task] cleared by stop")
 
 
+def _largest_loiter_radius_m(indexes):
+    """Largest own WP_LOITER_RAD of these UAVs, or None if any one of them is
+    not known (see uav/loiter.py: no default)."""
+    radii = [_uav_loiter_radius_m(i) for i in indexes]
+    if not radii or any(r is None for r in radii):
+        return None
+    return max(radii)
+
+
 def assign_goal_tasks(
     selected_indexes, goal_xy, guided_circle_radius=None, guided_circle_direction=None
 ):
+    """guided_circle_radius only says whether to circle at the end (> 0) or
+    fly through (0, Guided Plan WAYPOINT). The circle itself is the UAV's OWN
+    WP_LOITER_RAD and direction (_start_guided_circle_task), never this
+    number."""
     # Refuse (FenceViolation) before touching any task if a goal is outside the fence.
     boundary.check_points(goal_xy, "goal")
     # Each UAV orbits the FINAL point at its own live WP_LOITER_RAD; earlier
     # points are flown through, so only the last one gets the circle check.
     if goal_xy and selected_indexes:
-        boundary.check_loiter(
-            [(goal_xy[-1], max(_uav_loiter_radius_m(i) for i in selected_indexes))],
-            "final goal",
-        )
+        radius = _largest_loiter_radius_m(selected_indexes)
+        if radius is None and state.master_flag:
+            # Refuse only for a UAV this computer has an aircraft link for: an
+            # index with no aircraft has nothing to command or to check.
+            unknown = [
+                state.pos_array[i] if i < len(state.pos_array) else i
+                for i in selected_indexes
+                if i < len(state.vehicles) and _uav_loiter_radius_m(i) is None
+            ]
+            if unknown:
+                raise boundary.FenceViolation(
+                    f"final goal: WP_LOITER_RAD of UAV {unknown} not known from "
+                    "the aircraft -- its loiter circle cannot be checked against "
+                    "the fence, nothing assigned"
+                )
+            radius = _largest_loiter_radius_m(
+                [i for i in selected_indexes if i < len(state.vehicles)]
+            )
+        if radius is not None:
+            boundary.check_loiter([(goal_xy[-1], radius)], "final goal")
     with state.active_goal_tasks_lock:
         for slot, bot_index in enumerate(selected_indexes):
             # Fresh task -- start the closest-approach latch and the
@@ -180,7 +209,10 @@ def assign_autogoal_tasks(
 
     boundary.check_loiter(
         [
-            (per_uav_goal_xy[slot], max(slot_radius(slot), _uav_loiter_radius_m(bot_index)))
+            (
+                per_uav_goal_xy[slot],
+                max(slot_radius(slot), _uav_loiter_radius_m(bot_index) or 0.0),
+            )
             for slot, bot_index in enumerate(selected_indexes)
             if slot < len(per_uav_goal_xy)
         ],
@@ -945,11 +977,7 @@ def _original_loiter_radius(i):
     with _ring_lock:
         if sys_id in _ring_originals:
             return _ring_originals[sys_id]["original"]
-    try:
-        value = float(state.vehicles[i].parameters["WP_LOITER_RAD"])
-        return value if value != 0 else None
-    except Exception:
-        return None
+    return loiter.signed_radius_m(i)
 
 
 def _write_loiter_radius(vehicle, value, why):
@@ -964,11 +992,7 @@ def _write_loiter_radius(vehicle, value, why):
 
 
 def _commanded_height(i):
-    if state.same_alt_flag:
-        return float(state.same_height)
-    if i < len(state.different_height):
-        return float(state.different_height[i])
-    return None
+    return heights.commanded(i)
 
 
 def _ring_candidates(base):
@@ -1183,11 +1207,7 @@ def _readable_loiter_radius_m(i):
     default: a missing value must not look like a mismatch)."""
     if not state.master_flag or i >= len(state.vehicles):
         return None
-    try:
-        radius = abs(float(state.vehicles[i].parameters["WP_LOITER_RAD"]))
-    except Exception:
-        return None
-    return radius if radius > 0 else None
+    return loiter.radius_m(i)
 
 
 def _warn_autogoal_radius_mismatch(i, task, now=None):
@@ -1225,63 +1245,66 @@ def _warn_autogoal_radius_mismatch(i, task, now=None):
     )
 
 
+def _circle_requested(task):
+    """The command asked for a circle at the end (radius field > 0). It
+    arrives as a string off the wire (e.g. "0"), so convert before testing."""
+    try:
+        return float(task.get("guided_circle_radius") or 0) > 0
+    except (TypeError, ValueError):
+        return False
+
+
 def _start_guided_circle_task(i, task):
     """Transitions a completed goal task into a loitering circle around its
     final goal point. Mirrors the original (dead) foreground guided_circle
     block: 8 points around goal_latlon[-1] via generate_points(), converted
     to the local sim frame the same way.
 
-    The command's `guided_circle_radius` is only the "did the operator ask
-    for a loiter?" flag -- when one was asked for, the ring is sized from
-    the vehicle's LIVE WP_LOITER_RAD (_uav_loiter_radius_m), so a loiter
-    radius changed on board -- or set straight on the autopilot -- is what
-    the generated circle follows, not a value frozen into the command.
-    Only called when a radius was actually given; if not, the goal task
-    just completes and the UAV holds position."""
+    The command's guided_circle_radius only says WHETHER to circle: > 0
+    circle, 0 fly through (a Guided Plan WAYPOINT step sends 0 and waits for
+    the goal to complete). The GCS Goal button always sends the aircraft's
+    own radius (the server reads it), so it always circles. The ring's
+    radius and direction are the AIRCRAFT'S OWN WP_LOITER_RAD (what ArduPlane
+    really orbits the goal at), never the number in the command. Auto-goal:
+    the radius read from the aircraft when the command was given (its layout
+    was spaced for it); the redraw in _drive_guided_circle_task follows a
+    later live change.
+
+    Radius not known yet: the task is still made -- the aircraft is sent the
+    goal centre all the same -- with no ring drawn until the radius is
+    known. Returns None (goal completes) when no circle was asked for."""
     goals = task.get("goals", [])
-    radius_raw = task.get("guided_circle_radius")
-    direction_raw = task.get("guided_circle_direction")
-    try:
-        # radius arrives as a string off the wire (e.g. "0") -- a non-empty
-        # string is truthy in Python even when it means "no loiter
-        # configured", so convert before checking rather than after.
-        requested_radius = int(float(radius_raw)) if radius_raw is not None else 0
-    except (TypeError, ValueError):
-        requested_radius = 0
-    try:
-        direction = int(float(direction_raw)) if direction_raw is not None else 1
-    except (TypeError, ValueError):
-        direction = 1
-    if not goals or requested_radius <= 0:
+    if not goals or not _circle_requested(task):
         return None
-    # Ring size = the aircraft's own current loiter radius, with the
-    # requested value as the fallback if the live parameter can't be read.
-    # Auto-goal: the radius read from the aircraft when the command was given
-    # (its layout was spaced for it); the redraw in _drive_guided_circle_task
-    # still follows a later live change.
+    own_direction = loiter.direction(i)
+    if own_direction is not None:
+        direction = own_direction  # sign of WP_LOITER_RAD, as ArduPlane flies it
+    else:
+        try:
+            direction = 1 if int(float(task.get("guided_circle_direction"))) >= 0 else -1
+        except (TypeError, ValueError):
+            direction = 1
     frozen_radius = task.get("autogoal_radius")
     radius = float(frozen_radius) if frozen_radius else _uav_loiter_radius_m(i)
-    if radius <= 0:
-        radius = requested_radius
     print(
         "guided_circle radius",
-        "(read at Automate Goals)" if frozen_radius else "(live WP_LOITER_RAD)",
+        "(read at Automate Goals)" if frozen_radius else "(aircraft WP_LOITER_RAD)",
         radius,
-        "requested",
-        requested_radius,
     )
-    try:
-        # goals[-1] is a local sim-frame (x, y) point (the /2-scaled output
-        # of geoToCart in handle_concurrent_goal_command), not lat/lon --
-        # _build_circle_points converts back to real coordinates for the geo
-        # math and returns the ring in the sim frame.
-        last_goal_x, last_goal_y = goals[-1][0], goals[-1][1]
-        circle_points = _build_circle_points(
-            (last_goal_x, last_goal_y), radius, direction
-        )
-    except Exception as e:
-        print("[guided-circle] failed to start for UAV", state.pos_array[i], e)
-        return None
+    # goals[-1] is a local sim-frame (x, y) point (the /2-scaled output of
+    # geoToCart in handle_concurrent_goal_command), not lat/lon --
+    # _build_circle_points converts back to real coordinates for the geo math
+    # and returns the ring in the sim frame.
+    last_goal_x, last_goal_y = goals[-1][0], goals[-1][1]
+    circle_points = []
+    if radius:
+        try:
+            circle_points = _build_circle_points(
+                (last_goal_x, last_goal_y), radius, direction
+            )
+        except Exception as e:
+            print("[guided-circle] ring not drawn for UAV", state.pos_array[i], e)
+            circle_points = []
     # Enter the ring at the arc nearest this bot, skipping points another bot
     # on the same ring is already tracking (see _ring_entry_index). This
     # replaces a stagger by circle_slot -- the bot's position in the selection
@@ -1291,21 +1314,29 @@ def _start_guided_circle_task(i, task):
     # assign_* functions; nothing reads them now.
     center = (last_goal_x, last_goal_y)
     start_index = _ring_entry_index(i, circle_points, center)
-    entry_distance_m = 2.0 * math.hypot(
-        circle_points[start_index][0] - state.s.swarm[i].x,
-        circle_points[start_index][1] - state.s.swarm[i].y,
-    )
-    print(
-        "[guided-circle] starting for UAV",
-        state.pos_array[i],
-        "radius",
-        radius,
-        "direction",
-        direction,
-        "entry_index",
-        start_index,
-        f"({entry_distance_m:.0f} m away)",
-    )
+    if circle_points:
+        entry_distance_m = 2.0 * math.hypot(
+            circle_points[start_index][0] - state.s.swarm[i].x,
+            circle_points[start_index][1] - state.s.swarm[i].y,
+        )
+        print(
+            "[guided-circle] starting for UAV",
+            state.pos_array[i],
+            "radius",
+            radius,
+            "direction",
+            direction,
+            "entry_index",
+            start_index,
+            f"({entry_distance_m:.0f} m away)",
+        )
+    else:
+        print(
+            "[guided-circle] starting for UAV",
+            state.pos_array[i],
+            "-- WP_LOITER_RAD not known yet: aircraft sent the goal centre, "
+            "ring drawn once the radius is known",
+        )
     ring = _assign_loiter_ring(i, center)
     circle_task = {
         "type": "guided_circle",
@@ -1368,27 +1399,32 @@ def _drive_goal_task(i, b, task, completed):
         # (uav_reached_waypoint's general bot_reached AND flyby-radius rule
         # still applies everywhere else -- intermediate points below, and
         # search/split via _drive_mission_task.)
-        try:
-            requested_radius = int(float(task.get("guided_circle_radius") or 0))
-        except (TypeError, ValueError):
-            requested_radius = 0
+        #
+        # The circle's size is always the aircraft's own WP_LOITER_RAD, never
+        # the number in the command (that only says whether to circle).
         # Sim units are half-scale, so double to compare in real metres.
         goal_distance = 2.0 * math.hypot(goal_position[0] - b.x, goal_position[1] - b.y)
-        if requested_radius > 0:
+        if _circle_requested(task):
             # Auto-goal: the radius read when the command was given (what its
             # layout was spaced for); plain goal: the live WP_LOITER_RAD.
             frozen_radius = task.get("autogoal_radius")
             radius = float(frozen_radius) if frozen_radius else _uav_loiter_radius_m(i)
-            reached_goal = goal_distance <= radius
+            if radius is not None:
+                reached_goal = goal_distance <= radius
+            else:
+                # Radius not known from the aircraft: hand off once the bot is
+                # on the goal itself (the circle task then sends the goal centre).
+                reached_goal = bot_at_waypoint(b, goal_position, 15)
             if reached_goal:
                 print(
                     f"[goal-task] UAV {state.pos_array[i]} bot reached "
                     f"{goal_distance:.0f} m from goal (loiter radius "
-                    f"{radius:.0f} m) -- starting circle"
+                    + (f"{radius:.0f} m" if radius is not None else "not known")
+                    + ") -- starting circle"
                 )
         else:
-            # No circle was requested, so there is no ring for the bot to stop
-            # on -- it has to actually arrive before the task can complete.
+            # Fly-through goal (Guided Plan WAYPOINT, radius 0): no circle, so
+            # the UAV has to actually arrive before the task can complete.
             reached_goal, goal_distance = uav_reached_waypoint(
                 i, b, goal_position, sim_radius=15, is_final=True
             )
@@ -1412,12 +1448,8 @@ def _drive_goal_task(i, b, task, completed):
             print(f"[uav-flyby] bot {i}: switching goal at {goal_distance:.1f} m")
         goal_index += 1
         if goal_index >= len(goals):
-            try:
-                requested = int(float(task.get("guided_circle_radius") or 0))
-            except (TypeError, ValueError):
-                requested = 0
             frozen_radius = task.get("autogoal_radius")
-            if requested <= 0:
+            if not _circle_requested(task):
                 circle_radius = 0
             elif frozen_radius:
                 circle_radius = float(frozen_radius)
@@ -1426,7 +1458,7 @@ def _drive_goal_task(i, b, task, completed):
             print(
                 f"[goal-task] UAV {state.pos_array[i]} reached its final goal; "
                 f"guided-circle radius = {circle_radius} m "
-                + ("(read at Automate Goals)" if frozen_radius else "(live WP_LOITER_RAD)")
+                + ("(read at Automate Goals)" if frozen_radius else "(aircraft WP_LOITER_RAD)")
             )
             circle_task = _start_guided_circle_task(i, task)
             # This goal task is over either way -- drop its closest-approach
@@ -1485,17 +1517,17 @@ def _drive_guided_circle_task(i, b, task, completed):
     cleared by an explicit stop, matching the original design's intent
     (circle until told otherwise)."""
     circle_points = task.get("circle_points", [])
-    if not circle_points:
-        completed.append(i)
-        return
-    _warn_autogoal_radius_mismatch(i, task)  # auto-goal only; prints, never commands
     center = task.get("center")
     if center is None:
+        if not circle_points:
+            completed.append(i)  # neither a centre nor a ring: nothing to circle
+            return
         # Older/partial task dicts: fall back to the ring's centroid.
         center = (
             sum(p[0] for p in circle_points) / len(circle_points),
             sum(p[1] for p in circle_points) / len(circle_points),
         )
+    _warn_autogoal_radius_mismatch(i, task)  # auto-goal only; prints, never commands
 
     # Keep the drawn ring honest when WP_LOITER_RAD changes mid-flight. The
     # aircraft's actual orbit follows the parameter immediately (the autopilot
@@ -1504,24 +1536,29 @@ def _drive_guided_circle_task(i, b, task, completed):
     # flies the new one. That is the "plot not showing properly" after a live
     # radius change on a 'goal': autogoal escapes it only because a radius
     # change there rebuilds every task from scratch.
+    # Also draws the ring of a circle started before the radius was known.
     live_radius = _uav_loiter_radius_m(i)
     built_radius = task.get("radius")
-    if (
-        built_radius
-        and live_radius > 0
-        and abs(live_radius - built_radius) > config.CIRCLE_RADIUS_REDRAW_TOLERANCE_M
+    if live_radius is not None and (
+        not built_radius
+        or not circle_points
+        or abs(live_radius - built_radius) > config.CIRCLE_RADIUS_REDRAW_TOLERANCE_M
     ):
+        own_direction = loiter.direction(i)
+        direction = (
+            own_direction if own_direction is not None else task.get("direction", 1)
+        )
         try:
-            circle_points = _build_circle_points(
-                center, live_radius, task.get("direction", 1)
-            )
+            circle_points = _build_circle_points(center, live_radius, direction)
             with state.active_goal_tasks_lock:
                 if i in state.active_goal_tasks:
                     state.active_goal_tasks[i]["circle_points"] = circle_points
                     state.active_goal_tasks[i]["radius"] = live_radius
+                    state.active_goal_tasks[i]["direction"] = direction
             print(
-                f"[guided-circle] UAV {state.pos_array[i]} ring redrawn "
-                f"{built_radius:.0f} m -> {live_radius:.0f} m (live WP_LOITER_RAD)"
+                f"[guided-circle] UAV {state.pos_array[i]} ring drawn at "
+                f"{live_radius:.0f} m (aircraft WP_LOITER_RAD"
+                + (f", was {built_radius:.0f} m)" if built_radius else ")")
             )
         except Exception as e:
             print("[guided-circle] ring redraw failed for UAV", state.pos_array[i], e)
@@ -1536,6 +1573,11 @@ def _drive_guided_circle_task(i, b, task, completed):
     avoid_x, avoid_y = real_uav_avoidance_vector(i)
     commanded_center = (center[0] + avoid_x, center[1] + avoid_y)
     if advance_bot_on_loiter_circle(i, b, center):
+        _drive_vehicle_towards(i, b, commanded_center)
+        return
+    if not circle_points:
+        # Radius not known yet, so no ring to lap: the bot holds, the aircraft
+        # is still sent the goal centre (ArduPlane orbits it on its own).
         _drive_vehicle_towards(i, b, commanded_center)
         return
 

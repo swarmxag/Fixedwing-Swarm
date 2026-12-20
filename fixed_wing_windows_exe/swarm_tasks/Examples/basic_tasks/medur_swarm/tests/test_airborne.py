@@ -64,7 +64,7 @@ class Base(unittest.TestCase):
             state.master_flag, state.vehicles, state.pos_array, state.origin,
             dict(state.takeoff_heights), set(state.command_uavs), state.s,
             state.robots, dict(state.last_gps_resync), state.same_alt_flag,
-            list(state.different_height),
+            dict(state.uav_heights),
         )
         state.master_flag = True
         state.origin = ORIGIN
@@ -84,7 +84,7 @@ class Base(unittest.TestCase):
         state.command_uavs = uavs
         state.last_gps_resync.clear()
         state.last_gps_resync.update(resync)
-        state.different_height[:] = different
+        state.uav_heights = different
 
     def fleet(self, vehicles, ids=None):
         state.vehicles = vehicles
@@ -169,7 +169,7 @@ class LateTakeoff(Base):
         home.advance_bot_with_uav_pacing = lambda i, b, goal, label: None
         home.pursuit_target_with_avoidance = lambda i, b: (10.0, 20.0)
         home.LocationGlobalRelative = lambda lat, lon, alt: (lat, lon, alt)
-        state.different_height[:4] = [100, 110, 120, 130]
+        state.uav_heights = {1: 100, 2: 110, 3: 120, 4: 130}
         self.fleet([FakeVehicle(), FakeVehicle(), FakeVehicle(), grounded()])
 
     def tearDown(self):

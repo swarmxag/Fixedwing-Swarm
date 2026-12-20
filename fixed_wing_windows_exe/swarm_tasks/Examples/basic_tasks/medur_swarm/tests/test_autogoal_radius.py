@@ -83,6 +83,8 @@ class Base(unittest.TestCase):
                 "_drive_vehicle_towards",
                 "pursuit_target_with_avoidance",
                 "_start_guided_circle_task",
+                "advance_bot_on_loiter_circle",
+                "real_uav_avoidance_vector",
             )
         }
         self.live = 200.0
@@ -241,6 +243,17 @@ class Handoff(Base):
         self.assertFalse(self.drive(self.plain_task(800.0), 500.0))
         self.assertTrue(self.drive(self.plain_task(800.0), 150.0))
 
+    def test_radius_zero_flies_through_no_circle_handoff(self):
+        # Guided Plan WAYPOINT sends 0: no handoff inside the loiter radius,
+        # the UAV has to arrive (uav_reached_waypoint) and the goal completes.
+        self.live = 200.0
+        self.assertFalse(self.drive(self.plain_task("0"), 150.0))
+
+    def test_unknown_radius_hands_off_only_on_the_goal(self):
+        self.live = None  # WP_LOITER_RAD not known: no guess
+        self.assertFalse(self.drive(self.plain_task(300.0), 500.0))
+        self.assertTrue(self.drive(self.plain_task(300.0), 10.0))
+
 
 class CircleStart(Base):
     def test_autogoal_ring_uses_the_read_radius_and_keeps_it(self):
@@ -256,6 +269,43 @@ class CircleStart(Base):
         circle = runner._start_guided_circle_task(0, task)
         self.assertEqual(circle["radius"], 200.0)
         self.assertNotIn("autogoal_radius", circle)
+
+    def test_radius_zero_gives_no_circle(self):
+        task = {"type": "goal", "goals": [(0.0, 0.0)], "guided_circle_radius": "0", "guided_circle_direction": 1}
+        self.assertIsNone(runner._start_guided_circle_task(0, task))
+
+    def test_unknown_radius_still_circles_the_goal_centre_without_a_ring(self):
+        self.live = None
+        task = {"type": "goal", "goals": [(3.0, 4.0)], "guided_circle_radius": 800.0, "guided_circle_direction": 1}
+        circle = runner._start_guided_circle_task(0, task)
+        self.assertEqual(circle["center"], (3.0, 4.0))
+        self.assertEqual(circle["circle_points"], [])
+        self.assertIsNone(circle["radius"])  # never the 800 from the command
+
+
+class CircleDrive(Base):
+    def setUp(self):
+        super().setUp()
+        self.sent = []
+        runner.advance_bot_on_loiter_circle = lambda *a, **k: False
+        runner.real_uav_avoidance_vector = lambda i: (0.0, 0.0)
+        runner.advance_bot_with_uav_pacing = lambda *a, **k: (0.0, 0.0)
+        runner._drive_vehicle_towards = lambda i, b, p=None: self.sent.append(p)
+
+    def test_circle_without_ring_keeps_sending_the_centre_then_draws_the_ring(self):
+        self.live = None
+        task = {"type": "guided_circle", "circle_points": [], "circle_index": 0,
+                "center": (3.0, 4.0), "radius": None, "direction": 1}
+        state.active_goal_tasks[0] = task
+        completed = []
+        runner._drive_guided_circle_task(0, Bot(0.0, 0.0), task, completed)
+        self.assertEqual(completed, [])  # not ended for want of a ring
+        self.assertEqual(self.sent, [(3.0, 4.0)])  # the goal centre, no look-ahead
+        self.live = 200.0  # radius now known
+        runner._drive_guided_circle_task(0, Bot(0.0, 0.0), task, completed)
+        self.assertEqual(task["radius"], 200.0)
+        self.assertEqual(len(task["circle_points"]), 16)
+        self.assertEqual(self.sent[-1], (3.0, 4.0))
 
 
 class MismatchWarning(Base):

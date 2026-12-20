@@ -22,23 +22,9 @@ reached_height = False
 # UAV id (int) -> takeoff / first guided-point height of the LAST takeoff.
 vtol_takeoff_height = {}
 
-alts: dict[int, int] = {
-    1: 100,
-    2: 110,
-    3: 120,
-    4: 130,
-    5: 140,
-    6: 150,
-    7: 160,
-    8: 170,
-    9: 180,
-    10: 190,
-    11: 200,
-    12: 210,
-    13: 220,
-    14: 230,
-    15: 240,
-}
+# UAV id -> height (m above home) the operator gave with Change Altitude.
+# No defaults: a UAV without an entry has no height given.
+alts: dict[int, float] = {}
 
 drone = {
     # 5:1,

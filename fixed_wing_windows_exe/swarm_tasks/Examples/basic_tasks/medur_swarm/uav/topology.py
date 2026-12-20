@@ -31,8 +31,8 @@ from medur_swarm import state
 TOPOLOGY_PREFIXES = (b"remove,", b"add,")
 
 # Common lists aligned with pos_array, and the value a newly added UAV gets.
-# (pos_array, vehicles, s.swarm, different_height and pop_flag_arr are moved
-# by management.py itself.)
+# (pos_array, vehicles, s.swarm and pop_flag_arr are moved by management.py
+# itself; heights are kept by UAV id in heights.py and never move.)
 _INDEXED_LISTS = (
     ("group_split_flag_array", False),
     ("group_split_goal_pos", 0),

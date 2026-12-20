@@ -13,7 +13,7 @@ import { toRadians } from '~/utils/math';
 // import DroneImageError from '~/../assets/img/drone-x-black-error-32x32.png';
 import DroneImage from '~/../assets/img/plane-icon.png';
 import DroneImageInfo from '~/../assets/img/ArmPlane.png';
-import DroneImageWarning from '~/../assets/img/drone-x-black-warning-32x32.png';
+import DroneImageWarning from '~/../assets/img/warningPlane.png';
 import DroneImageError from '~/../assets/img/errorPlane.png';
 import DroneImageExcluded from '~/../assets/img/plane-icon-excluded.png';
 import SelectionGlow from '~/../assets/img/GlowPlane.png';

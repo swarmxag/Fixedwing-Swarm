@@ -261,6 +261,19 @@
   "sidebar": {
     "missionType": "Küldetés típus: {{missionType}}"
   },
+  "takeoffSettings": {
+    "altitude": "",
+    "altitudeHelp": "",
+    "calculate": "",
+    "difference": "",
+    "differenceExample": "",
+    "differenceHelp": "",
+    "subtitle": "",
+    "terrain": "",
+    "terrainAgainst": "",
+    "terrainNeedsAltitude": "",
+    "title": ""
+  },
   "toolbox": {
     "averagingInProgress": "{{number}} folyamatban",
     "coordinateAveraging": "Koordináta átlagolás",

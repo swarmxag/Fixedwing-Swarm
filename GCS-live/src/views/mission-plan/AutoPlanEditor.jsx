@@ -15,6 +15,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
   Box,
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
@@ -43,9 +44,11 @@ import {
 } from '~/features/mission-plan/plan';
 import {
   addPlanItemBelow,
+  forgetUavPlans,
   movePlanItem,
   removePlanItem,
   replacePlan,
+  replaceUavPlans,
   selectPlanItem,
   setEditUav,
   setPlanSetting,
@@ -90,6 +93,16 @@ const FRAMES = [
 ];
 
 const EMPTY = [];
+
+/**
+ * When this panel was loaded, i.e. roughly when the GCS started.
+ *
+ * The Plan Mission state is persisted, so a per-UAV plan built in an earlier
+ * session is still a write target today. Any plan whose `updatedAt` predates
+ * this was not touched in this session, and the write dialog says so instead
+ * of quietly including it.
+ */
+const SESSION_STARTED_AT = Date.now();
 
 const fmt = (value, digits = 1) =>
   value === null || value === undefined || !Number.isFinite(value) ? '' : value.toFixed(digits);
@@ -147,6 +160,22 @@ const AutoPlanEditor = () => {
       .filter((id) => plan.byUav[id]?.length)
       .sort();
   }, [scope, selectedUavIds, allUavIds, plan.byUav]);
+
+  // Per-UAV plans that were last changed before this session started: they
+  // come from the persisted state, not from anything done today.
+  const staleTargets = useMemo(() => {
+    if (scope !== 'individual') {
+      return EMPTY;
+    }
+
+    return targets.filter((id) => (plan.updatedAt?.[id] ?? 0) < SESSION_STARTED_AT);
+  }, [scope, targets, plan.updatedAt]);
+  const isStale = (id) => staleTargets.includes(id);
+
+  // "Read all": only CONNECTED UAVs. A UAV that has a plan in the panel but
+  // is not connected has nothing to read, and asking would only produce a
+  // guaranteed "UAV not connected" for it.
+  const readAllIds = useMemo(() => [...allUavIds].sort(), [allUavIds]);
 
   // "Go to item": the UAVs whose mission this table shows.
   const gotoTargets = scope === 'common' ? targets : editUavId ? [editUavId] : EMPTY;
@@ -230,15 +259,101 @@ const AutoPlanEditor = () => {
     }
   };
 
-  /** Checks that need no server, then the confirm dialog. */
-  const prepareWrite = () => {
-    if (targets.length === 0) {
+  /**
+   * Reads the mission off every UAV that is a write target, into that UAV's
+   * own plan.
+   *
+   * The server downloads them one at a time (a mission download is a round
+   * trip per waypoint, and parallel downloads would interleave on one radio
+   * link), so this can take a while with several UAVs.
+   */
+  const readAllFromUavs = async () => {
+    if (readAllIds.length === 0) {
+      dispatch(showError('No UAV connected'));
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const response = await messageHub.sendMessage({
+        type: 'X-PLAN-MISSION',
+        action: 'read',
+        uav_ids: readAllIds,
+      });
+      if (response?.body?.error) {
+        throw new Error(response.body.error);
+      }
+
+      const results = response?.body?.result ?? {};
+      const plans = {};
+      const empty = [];
+      let dropped = 0;
+      for (const [id, r] of Object.entries(results)) {
+        if (!r?.ok) {
+          continue;
+        }
+
+        const loaded = r.plan ?? [];
+        const usable = loaded.filter((i) => COMMANDS.includes(i.command));
+        dropped += loaded.length - usable.length;
+        if (usable.length > 0) {
+          plans[id] = usable;
+        } else {
+          empty.push(id);
+        }
+      }
+
+      if (Object.keys(plans).length > 0) {
+        dispatch(replaceUavPlans(plans));
+        dispatch(
+          showNotification({
+            message:
+              `Read ${Object.entries(plans)
+                .map(([id, p]) => `UAV ${id}: ${p.length}`)
+                .join(', ')} items` +
+              (dropped > 0 ? ` (${dropped} unsupported item(s) left out)` : ''),
+            semantics:
+              dropped > 0 ? MessageSemantics.WARNING : MessageSemantics.SUCCESS,
+          })
+        );
+      }
+
+      if (empty.length > 0) {
+        dispatch(showError(`No mission stored on UAV ${empty.join(', ')}`));
+      }
+
+      for (const [id, r] of Object.entries(results)) {
+        if (!r?.ok) {
+          dispatch(
+            showError(
+              `UAV ${id}: ${REASONS[r?.reason] ?? r?.reason ?? 'read failed'}` +
+                (r?.detail ? ` — ${r.detail}` : '')
+            )
+          );
+        }
+      }
+    } catch (error) {
+      dispatch(showError(`Reading the missions failed: ${error.message}`));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * Checks that need no server, then the confirm dialog.
+   *
+   * `ids` names the UAVs to write; it defaults to every UAV that has a plan,
+   * which is what the batch button sends. "Write this UAV only" passes the one
+   * being edited.
+   */
+  const prepareWrite = (ids = targets) => {
+    if (ids.length === 0) {
       dispatch(showError(scope === 'common' ? 'No UAV connected' : 'No UAV has a plan'));
       return;
     }
 
-    const plans = plansForUavs(plan, targets);
-    const empty = targets.filter((id) => !plans[id].length);
+    const plans = plansForUavs(plan, ids);
+    const empty = ids.filter((id) => !plans[id].length);
     if (empty.length) {
       dispatch(showError(`No plan for UAV ${empty.join(', ')}`));
       return;
@@ -246,7 +361,7 @@ const AutoPlanEditor = () => {
 
     const outer = getOuterFence(features);
     const problems = [];
-    for (const id of targets) {
+    for (const id of ids) {
       for (const p of fenceProblems(plans[id], outer) ?? []) {
         problems.push(`UAV ${id}: ${p}`);
       }
@@ -264,6 +379,9 @@ const AutoPlanEditor = () => {
 
     setConfirm({
       plans,
+      // Every named UAV starts included, so the dialog matches the button that
+      // opened it; each one can be unticked before writing.
+      included: [...ids],
       fenceNote: outer
         ? 'Inside the "outer" geofence.'
         : 'No "outer" geofence is drawn — the plan was NOT checked against a fence.',
@@ -271,14 +389,18 @@ const AutoPlanEditor = () => {
   };
 
   const write = async () => {
-    const { plans } = confirm;
+    const { plans, included } = confirm;
     setConfirm(null);
     setBusy(true);
     try {
       const response = await messageHub.sendMessage({
         type: 'X-PLAN-MISSION',
         action: 'upload',
-        plans: Object.fromEntries(Object.entries(plans).map(([id, p]) => [id, toServerPlan(p)])),
+        plans: Object.fromEntries(
+          Object.entries(plans)
+            .filter(([id]) => included.includes(id))
+            .map(([id, p]) => [id, toServerPlan(p)])
+        ),
       });
       if (response?.body?.error) {
         throw new Error(response.body.error);
@@ -537,8 +659,46 @@ const AutoPlanEditor = () => {
         <Button size='small' variant='outlined' disabled={!editable || busy} onClick={readFromUav}>
           Read from UAV
         </Button>
-        <Button size='small' variant='contained' color='primary' disabled={busy || targets.length === 0} onClick={prepareWrite}>
-          {busy ? 'Working…' : `Write to UAV${targets.length === 1 ? '' : 's'} (${targets.join(', ') || '—'})`}
+        {scope === 'individual' && readAllIds.length > 1 && (
+          <Button
+            size='small'
+            variant='outlined'
+            disabled={busy}
+            title='Read the mission off every connected UAV into its own plan. The UAVs are read one at a time, so this can take a while.'
+            onClick={readAllFromUavs}
+          >
+            {`Read all ${readAllIds.length} plans`}
+          </Button>
+        )}
+        {scope === 'individual' && editUavId !== null && (
+          <Button
+            size='small'
+            variant='outlined'
+            color='primary'
+            disabled={busy || items.length === 0}
+            title={`Write only the plan shown above, to UAV ${editUavId}.`}
+            onClick={() => prepareWrite([editUavId])}
+          >
+            {`Write UAV ${editUavId} only`}
+          </Button>
+        )}
+        <Button
+          size='small'
+          variant='contained'
+          color='primary'
+          disabled={busy || targets.length === 0}
+          title={
+            scope === 'individual'
+              ? 'Write every per-UAV plan at once. Each UAV gets its own plan, not the one shown above.'
+              : 'Write this plan to every target UAV.'
+          }
+          onClick={() => prepareWrite()}
+        >
+          {busy
+            ? 'Working…'
+            : scope === 'individual'
+              ? `Write ${targets.length} plan${targets.length === 1 ? '' : 's'} (${targets.join(', ') || '—'})`
+              : `Write to UAV${targets.length === 1 ? '' : 's'} (${targets.join(', ') || '—'})`}
         </Button>
         <Button
           size='small'
@@ -552,6 +712,14 @@ const AutoPlanEditor = () => {
           {gotoItem ? `Go to item ${selectedIndex + 1}` : 'Go to item'}
         </Button>
       </Toolbar>
+
+      {scope === 'individual' && targets.length > 0 && (
+        <Typography variant='caption' component='p' style={{ margin: '0 8px 8px', opacity: 0.8 }}>
+          Each UAV gets its own plan — the table above shows only the one being edited.
+          {staleTargets.length > 0 &&
+            ` UAV ${staleTargets.join(', ')} ${staleTargets.length === 1 ? 'has a plan' : 'have plans'} from an earlier session.`}
+        </Typography>
+      )}
 
       <Dialog open={Boolean(gotoConfirm)} onClose={() => setGotoConfirm(null)}>
         <DialogTitle>Go to item {gotoConfirm?.seq}?</DialogTitle>
@@ -574,22 +742,55 @@ const AutoPlanEditor = () => {
       </Dialog>
 
       <Dialog open={Boolean(confirm)} onClose={() => setConfirm(null)}>
-        <DialogTitle>Write the mission?</DialogTitle>
+        <DialogTitle>
+          {confirm?.included.length === 1 ? 'Write the mission?' : `Write ${confirm?.included.length ?? 0} missions?`}
+        </DialogTitle>
         <DialogContent>
           <Typography gutterBottom>
-            This replaces the mission stored on {targets.length === 1 ? 'this UAV' : 'these UAVs'}. Nothing is
-            started; each UAV is checked against the terrain, written and read back.
+            {scope === 'individual'
+              ? 'Each UAV below is written its own plan. This replaces the mission stored on it. Nothing is started; each UAV is checked against the terrain, written and read back.'
+              : 'This replaces the mission stored on these UAVs. Nothing is started; each UAV is checked against the terrain, written and read back.'}
           </Typography>
+
           {confirm &&
             Object.entries(confirm.plans).map(([id, p]) => {
               const alts = p.filter((i) => !NO_ALTITUDE.has(i.command)).map((i) => i.alt);
+              const checked = confirm.included.includes(id);
               return (
-                <Typography key={id} variant='body2'>
-                  UAV {id}: {p.length} items
-                  {alts.length ? `, ${Math.min(...alts)}–${Math.max(...alts)} m` : ''}
-                </Typography>
+                <Box key={id} style={{ display: 'flex', alignItems: 'center' }}>
+                  <Checkbox
+                    size='small'
+                    color='primary'
+                    checked={checked}
+                    inputProps={{ 'aria-label': `Write to UAV ${id}` }}
+                    onChange={() =>
+                      setConfirm((c) => ({
+                        ...c,
+                        included: checked
+                          ? c.included.filter((other) => other !== id)
+                          : [...c.included, id],
+                      }))
+                    }
+                  />
+                  <Typography variant='body2' style={{ opacity: checked ? 1 : 0.5 }}>
+                    UAV {id}: {p.length} items
+                    {alts.length ? `, ${Math.min(...alts)}–${Math.max(...alts)} m` : ''}
+                    {isStale(id) && (
+                      <Typography component='span' variant='body2' color='error'>
+                        {' — from an earlier session'}
+                      </Typography>
+                    )}
+                  </Typography>
+                </Box>
               );
             })}
+
+          {confirm && confirm.included.length === 0 && (
+            <Typography variant='body2' color='error' style={{ marginTop: 8 }}>
+              Nothing is selected — no mission will be written.
+            </Typography>
+          )}
+
           <Typography
             variant='body2'
             style={{ marginTop: 8 }}
@@ -599,9 +800,38 @@ const AutoPlanEditor = () => {
           </Typography>
         </DialogContent>
         <DialogActions>
+          {confirm && staleTargets.some((id) => id in confirm.plans) && (
+            <Button
+              style={{ marginRight: 'auto' }}
+              title='Remove the earlier-session plans from the panel, so they stop appearing as write targets.'
+              onClick={() => {
+                const drop = staleTargets.filter((id) => id in confirm.plans);
+                dispatch(forgetUavPlans(drop));
+                setConfirm((c) => {
+                  const plans = { ...c.plans };
+                  for (const id of drop) {
+                    delete plans[id];
+                  }
+
+                  return {
+                    ...c,
+                    plans,
+                    included: c.included.filter((id) => !drop.includes(id)),
+                  };
+                });
+              }}
+            >
+              Forget earlier plans
+            </Button>
+          )}
           <Button onClick={() => setConfirm(null)}>Cancel</Button>
-          <Button color='primary' variant='contained' onClick={write}>
-            Write
+          <Button
+            color='primary'
+            variant='contained'
+            disabled={!confirm || confirm.included.length === 0}
+            onClick={write}
+          >
+            {confirm?.included.length === 1 ? 'Write' : `Write ${confirm?.included.length ?? 0}`}
           </Button>
         </DialogActions>
       </Dialog>

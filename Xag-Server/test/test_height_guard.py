@@ -9,14 +9,14 @@ import pytest
 from flockwave.server import height_guard
 
 APP = Path(height_guard.__file__).with_name("app.py").read_text(encoding="utf-8")
-DEFAULT_TABLE = [200, 210, 220]
 
 
-def snapshot(heights=DEFAULT_TABLE, same=False, same_height=100, uavs=(1, 2, 3)):
+def snapshot(heights=None, same=False, same_height=None, uavs=(1, 2, 3)):
+    """What the master reports: its heights by UAV id (no defaults)."""
     return {
         "uav_ids": list(uavs),
         "altitude": {
-            "different_height": list(heights),
+            "heights": {str(u): float(h) for u, h in (heights or {}).items()},
             "same_height": same_height,
             "same_alt_flag": same,
         },
@@ -29,40 +29,47 @@ def clean(monkeypatch):
     monkeypatch.setattr(height_guard, "_same_height", None)
 
 
-def test_default_table_is_refused_until_height_is_given():
+def test_no_height_given_is_refused_until_one_is():
     refusal = height_guard.check(["01"], snapshot())
     assert refusal.startswith("height_not_set|")
     assert "UAV 1." in refusal
 
     height_guard.note_different(100, 10, [], snapshot())
-    assert height_guard.check(["01"], snapshot([100, 110, 120])) is None
+    assert height_guard.check(["01"], snapshot({1: 100, 2: 110, 3: 120})) is None
 
 
-def test_height_uses_the_position_in_the_masters_list():
-    # the swarm computes base + step * position, not position in the selection
-    height_guard.note_different(100, 10, ["03"], snapshot())
-    assert height_guard.check(["03"], snapshot([200, 210, 120])) is None
+def test_ladder_is_the_position_in_the_selection_sorted_by_id():
+    assert height_guard.ladder(300, 100, ["03"], snapshot()) == {3: 300.0}
+    assert height_guard.ladder(300, 100, ["03", "01"], snapshot()) == {1: 300.0, 3: 400.0}
+    assert height_guard.ladder(300, 100, [], snapshot(uavs=(3, 1))) == {1: 300.0, 3: 400.0}
+
+
+def test_one_selected_uav_gets_the_base():
+    height_guard.note_different(300, 100, ["03"], snapshot())
+    assert height_guard.check(["03"], snapshot({3: 300})) is None
 
 
 def test_height_for_some_uavs_does_not_cover_the_others():
     height_guard.note_different(100, 10, ["01", "02"], snapshot())
-    now = snapshot([100, 110, 220])
+    now = snapshot({1: 100, 2: 110})
     assert height_guard.check(["02"], now) is None
     assert "UAV 3." in height_guard.check(["03"], now)
     assert "UAV 3." in height_guard.check(["01", "03"], now)
     assert "UAV 3." in height_guard.check([], now)
 
 
-def test_swarm_restart_or_new_master_back_on_defaults_is_refused():
+def test_master_without_the_heights_is_refused():
+    # another computer became master, or its saved heights are older
     height_guard.note_different(100, 10, [], snapshot())
-    assert height_guard.check([], snapshot([100, 110, 120])) is None
-    assert "UAV 1, 2, 3." in height_guard.check([], snapshot(DEFAULT_TABLE))
+    assert height_guard.check([], snapshot({1: 100, 2: 110, 3: 120})) is None
+    assert "UAV 1, 2, 3." in height_guard.check([], snapshot())
+    assert "UAV 2." in height_guard.check([], snapshot({1: 100, 2: 300, 3: 120}))
 
 
 def test_acknowledged_but_never_applied_is_refused():
     # e.g. a stop discarded the queued 'different'
     height_guard.note_different(100, 10, [], snapshot())
-    assert height_guard.check([], snapshot(DEFAULT_TABLE)) is not None
+    assert height_guard.check([], snapshot()) is not None
 
 
 def test_unreadable_master_is_refused():
@@ -72,25 +79,32 @@ def test_unreadable_master_is_refused():
 
 def test_uav_joining_later_needs_its_own_height():
     height_guard.note_different(100, 10, [], snapshot())
-    now = snapshot([100, 110, 120, 120], uavs=(1, 2, 3, 4))
+    now = snapshot({1: 100, 2: 110, 3: 120}, uavs=(1, 2, 3, 4))
     assert "UAV 4." in height_guard.check([], now)
 
 
 def test_uav_the_master_does_not_fly_is_not_a_target():
     height_guard.note_different(100, 10, [], snapshot())
-    assert height_guard.check(["01", "09"], snapshot([100, 110, 120])) is None
+    assert height_guard.check(["01", "09"], snapshot({1: 100, 2: 110, 3: 120})) is None
 
 
 def test_removal_keeps_each_height_with_its_uav():
     height_guard.note_different(100, 10, [], snapshot())
-    assert height_guard.check([], snapshot([100, 120], uavs=(1, 3))) is None
+    assert height_guard.check([], snapshot({1: 100, 3: 120}, uavs=(1, 3))) is None
 
 
 def test_same_height_must_match_what_the_operator_gave():
-    assert height_guard.check([], snapshot(same=True)) is not None
+    assert height_guard.check([], snapshot(same=True, same_height=100)) is not None
     height_guard.note_same(150)
     assert height_guard.check([], snapshot(same=True, same_height=150)) is None
     assert height_guard.check([], snapshot(same=True, same_height=100)) is not None
+
+
+def test_leaving_same_altitude_the_others_keep_the_shared_height():
+    height_guard.note_same(250)
+    height_guard.note_different(350, 10, ["01"], snapshot())
+    now = snapshot({1: 350, 2: 250, 3: 250})
+    assert height_guard.check([], now) is None
 
 
 def _block(msg):
@@ -121,11 +135,15 @@ def _block(msg):
 )
 def test_flying_commands_check_height_before_sending_anything(msg, sender):
     block = _block(msg)
-    assert "await height_refusal(" in block
+    # Either the shortcut, or the same call written out (autogoal reuses the
+    # snapshot it reads for the loiter radii).
+    checks = [c for c in ("await height_refusal(", "height_guard.check(") if c in block]
+    assert checks, f"{msg}: no height check"
+    first_check = min(block.index(c) for c in checks)
     first_send = block.index(sender)
     if "stop_socket()" in block:
         first_send = min(first_send, block.index("stop_socket()"))
-    assert block.index("height_refusal(") < first_send
+    assert first_check < first_send
 
 
 @pytest.mark.parametrize(
@@ -135,7 +153,7 @@ def test_safety_commands_are_never_refused(msg):
     assert "height_refusal(" not in _block(msg)
 
 
-@pytest.mark.parametrize("msg,note", [("different", "note_different"), ("same", "note_same")])
+@pytest.mark.parametrize("msg,note", [("different", "note_heights"), ("same", "note_same")])
 def test_height_counts_only_once_acknowledged(msg, note):
     block = _block(msg)
     assert "if not delivery_failures:" in block

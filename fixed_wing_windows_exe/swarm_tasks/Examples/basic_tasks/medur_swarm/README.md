@@ -34,7 +34,7 @@ docstrings/comments for the "why" behind specific decisions.
 | File | What it does |
 |---|---|
 | `connection.py` | Finds the right network interface, opens the dronekit connection for each vehicle (`vehicle_connection`), and fetches each vehicle's current lat/lon (`fetch_location`). |
-| `management.py` | Add/Remove UAV: `add_uav_to_swarm`, `remove_uav_from_swarm`, and the registry/index bookkeeping that keeps `pos_array`/`vehicles`/`different_height`/`s` in lock-step when the fleet changes size mid-mission. Also the legacy blocking `remove_vehicle`. |
+| `management.py` | Add/Remove UAV: `add_uav_to_swarm`, `remove_uav_from_swarm`, and the registry/index bookkeeping that keeps `pos_array`/`vehicles`/`s` in lock-step (heights are kept by UAV id in `heights.py`) when the fleet changes size mid-mission. Also the legacy blocking `remove_vehicle`. |
 | `telemetry.py` | Keeps the simulated swarm's (x, y) honest against live GPS — periodic resync, GPS-vs-sim distance reporting, and the read-only GPS overlay for the plot. |
 | `guidance.py` | The core "make a fixed-wing actually fly this" logic: virtual-leader pacing bounded by real UAV lead distance, forward look-ahead along a Bezier curve or straight leg, the waypoint-reached test, and `_drive_vehicle_towards` (the actual `simple_goto` call). |
 

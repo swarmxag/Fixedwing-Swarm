@@ -26,9 +26,7 @@ from medur_swarm.communication.dispatch import check_for_new_command
 def run_grid_path_planning_command(data):
     if not data.startswith(b"grid_path_planning"):
         return
-    decoded_index = data.decode(
-        "utf-8"
-    )  # Assuming utf-8 encoding, adjust if needed
+    decoded_index = data.decode("utf-8")  # Assuming utf-8 encoding, adjust if needed
     f, center_lat, center_lon, num_uavs, grid_space, coverage_area = (
         decoded_index.split(",")
     )
@@ -48,9 +46,7 @@ def run_navigate_command(data):
     if not (data.startswith(b"navigate") or state.start_flag):
         return
     print("data", data)
-    decoded_index = data.decode(
-        "utf-8"
-    )  # Assuming utf-8 encoding, adjust if needed
+    decoded_index = data.decode("utf-8")  # Assuming utf-8 encoding, adjust if needed
     f, center_lat, center_lon, num_uavs, grid_space, coverage_area = (
         decoded_index.split(",")
     )
@@ -73,7 +69,9 @@ def run_navigate_command(data):
         for vehicle in state.vehicles:
             lat = vehicle.location.global_relative_frame.lat
             lon = vehicle.location.global_relative_frame.lon
-            x, y = locatePosition.geoToCart(state.origin, config.END_DISTANCE, [lat, lon])
+            x, y = locatePosition.geoToCart(
+                state.origin, config.END_DISTANCE, [lat, lon]
+            )
             state.uav_home_pos.append((x / 2, y / 2))
     state.s = sim.Simulation(
         state.uav_home_pos, num_bots=len(state.pos_array), env_name=state.file_name
@@ -141,9 +139,7 @@ def run_navigate_command(data):
                         state.start_return_csv_flag = True
                         fieldnames = ["waypoint"]
                         writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-                        writer.writerow(
-                            {"waypoint": multiple_goals.index(goal)}
-                        )
+                        writer.writerow({"waypoint": multiple_goals.index(goal)})
                         print(
                             "multiple_goals.index(goal)",
                             multiple_goals.index(goal),
@@ -168,11 +164,7 @@ def run_navigate_command(data):
                 gui.show_gps_positions(live_gps_plot_points())
                 gui.update()
                 print_sim_vs_real_latlon(
-                    [
-                        i
-                        for i in range(len(state.s.swarm))
-                        if i not in diverted_indexes
-                    ],
+                    [i for i in range(len(state.s.swarm)) if i not in diverted_indexes],
                     label="navigate",
                 )
 

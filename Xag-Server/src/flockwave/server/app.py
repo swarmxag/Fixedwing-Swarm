@@ -97,6 +97,11 @@ UAV_COMMAND_HANDLERS: dict[str, tuple[str, MessageBodyTransformationSpec]] = {
     "X-UAV-QLOITER": ("send_loiter_mode", {"transport": TransportOptions.from_json}),
     "X-UAV-GUIDED": ("send_guided_mode", {"transport": TransportOptions.from_json}),
     "X-UAV-AUTO": ("send_auto_mode", {"transport": TransportOptions.from_json}),
+    # Generic mode change: the mode travels in the message body ("mode"), so
+    # the modes that are nothing but a mode change (QHOVER, QLAND, QRTL,
+    # MANUAL, FBWA, ...) share one handler instead of one message type each.
+    # The driver validates the name against an allowlist.
+    "X-UAV-MODE": ("send_flight_mode", {"transport": TransportOptions.from_json}),
     "UAV-SIGNAL": (
         "send_light_or_sound_emission_signal",
         {"duration": divide_by(1000), "transport": TransportOptions.from_json},
@@ -885,7 +890,8 @@ class SkybrushServer(DaemonApp):
 
         # print(uav.id)
         alts = getAlts()
-        ahl = alts[uav.id]
+        # No height given for this UAV: None -> fly_to holds its current height.
+        ahl = alts.get(int(uav.id))
         for _, point in enumerate(target):
             new_target = GPSCoordinate(lat=point[0], lon=point[1], ahl=ahl)
             await uav.driver._send_fly_to_target_signal_single(uav, new_target)
@@ -1233,6 +1239,38 @@ class SkybrushServer(DaemonApp):
             # the master reports, before anything is sent, even stop.
             return height_guard.check(uav_ids, await master_snapshot())
 
+        async def read_aircraft_radii(uav_ids, snapshot):
+            # WP_LOITER_RAD of every target UAV, read from the aircraft now
+            # (autogoal_radius.read_loiter_radii). Targets: the selected ids
+            # the swarm flies, in its slot order; none selected = every UAV it
+            # flies. Returns (targets, {id: signed radius}, None) or
+            # (targets, None, refusal text for the GUI).
+            requested = []
+            for uav_id in uav_ids or []:
+                try:
+                    requested.append(int(uav_id))
+                except (TypeError, ValueError):
+                    pass
+            targets = [
+                u
+                for u in height_guard._ints((snapshot or {}).get("uav_ids"))
+                if not requested or u in requested
+            ]
+            if not targets:
+                return targets, None, autogoal_radius.refusal(
+                    "none of the selected UAVs is flown by the swarm"
+                )
+            uavs_by_id = {}
+            for uav_id in self.object_registry.ids_by_type(UAV):
+                try:
+                    uavs_by_id[int(uav_id)] = self.find_uav_by_id(uav_id)
+                except (TypeError, ValueError):
+                    pass
+            radii, refused = await autogoal_radius.read_loiter_radii(
+                uavs_by_id, targets
+            )
+            return targets, radii, refused
+
         if msg == "master":
             # Decentralised mode: without confirm=True this only returns the
             # eligibility report; with it, runs the fenced master transition.
@@ -1455,39 +1493,26 @@ class SkybrushServer(DaemonApp):
             ids = parameters.get("ids")
             from .socket.globalVariable import changeAlts
 
-            data = {}
-            new_altitudes = [
-                parameters.get("alt") + i * parameters.get("alt_diff")
-                for i in range(len(ids))
-            ]
-            for i, id in enumerate(ids):
-                data[id] = new_altitudes[i]
-            print("altitude", data)
             # No terrain check on this command: medur_swarm/terrain_gate.py is
             # currently not called. Terrain safety is only the map overlay
             # (terrain_safety.py).
-            swarm_state = await master_snapshot()  # for each UAV's resulting height
+            swarm_state = await master_snapshot()  # UAVs it flies, for ids == []
+            # Same rule as the swarm computer (medur_swarm/heights.py): base +
+            # step * position in the selection sorted by UAV id; nothing
+            # selected = every UAV the master flies.
+            data = height_guard.ladder(
+                parameters.get("alt"), parameters.get("alt_diff"), ids, swarm_state
+            )
+            print("[altitude] different:", height_guard.describe(data))
             result = different_alt_socket(
                 parameters.get("alt"), parameters.get("alt_diff"), ids
             )
             # Only once the swarm computer has acknowledged it.
             if not delivery_failures:
-                height_guard.note_different(
-                    parameters.get("alt"), parameters.get("alt_diff"), ids, swarm_state
-                )
-            # A fleet-wide "different" has ids == [], so `data` is EMPTY -- and
-            # writing that through would REPLACE the altitude table (seeded with
-            # UAV 1..15) with {}. check_height then raised KeyError on the next
-            # takeoff and, being an unprotected background task, took the whole
-            # server down with it. An empty selection means "no per-UAV entries
-            # to record", never "forget every altitude".
+                height_guard.note_heights(data, (swarm_state or {}).get("uav_ids"))
+                response.body["heights"] = {str(u): h for u, h in data.items()}
             if data:
                 newalts = changeAlts(data)
-            else:
-                print(
-                    "[altitude] fleet-wide 'different' (ids == []): keeping the "
-                    "existing altitude table; the swarm computer applies the ladder"
-                )
 
         if msg == "same":  # TODO
             # Terrain safety follows the GCS "Calculate" altitude and telemetry
@@ -1508,17 +1533,32 @@ class SkybrushServer(DaemonApp):
             ) or specific_bot_goal_socket(parameters["uav"], parameters["goal"])
 
         if msg == "goal":
+            # Every UAV circles the final point at its OWN WP_LOITER_RAD, read
+            # from the aircraft now (as for "autogoal") -- not the radius typed
+            # in the GCS, which may be 0 or an old value. The largest one read
+            # is what the fence check and the message carry.
+            snapshot = None
+            goal_radius = None
             if get_origin() is None:
                 print("[origin reminder] Set Origin/Geofence before sending goal")
                 result = "origin_not_set"
-            elif refused := await height_refusal(parameters.get("ids")):
+            elif refused := height_guard.check(
+                parameters.get("ids"), snapshot := await master_snapshot()
+            ):
+                result = refused
+            elif (
+                refused := (
+                    read := await read_aircraft_radii(parameters.get("ids"), snapshot)
+                )[2]
+            ):
+                print("[goal]", refused)  # nothing is sent, not even stop
                 result = refused
             elif refused := fence_guard.check_points(
                 [[p[1], p[0]] for p in parameters.get("coords") or []], "goal"
             ) or fence_guard.check_loiter(
                 # only the final point is loitered around; earlier ones are flown through
                 [[p[1], p[0]] for p in (parameters.get("coords") or [])[-1:]],
-                parameters.get("radius"),
+                (goal_radius := max(abs(r) for r in read[1].values())),
                 "final goal",
             ):
                 print("[fence-guard]", refused)  # nothing is sent, not even stop
@@ -1542,10 +1582,15 @@ class SkybrushServer(DaemonApp):
                 # medur_swarm/terrain_gate.py is currently not called (see
                 # tasks/goal.py). Terrain safety is only the map overlay
                 # (terrain_safety.py).
+                # The radius field > 0 is what makes the swarm circle at the
+                # goal (a Guided Plan WAYPOINT sends 0 to fly through), so the
+                # GCS Goal always circles, even with the GCS radius at 0. The
+                # circle itself is each UAV's own WP_LOITER_RAD on the swarm;
+                # this number (the largest radius read) is not its size.
                 result = goal_socket(
                     parameters.get("coords"),
                     direction,
-                    parameters.get("radius"),
+                    goal_radius,
                     requested_ids,
                 )
                 if result is True:  # these UAVs are no longer on auto-goal
@@ -1931,57 +1976,90 @@ class SkybrushServer(DaemonApp):
                 "UAVs of this takeoff take swarm commands only once in GUIDED"
             )
 
+    async def _goto_first_guided_point(self, uav_id, slot, res, heights):
+        """Waits for ONE UAV to reach ITS OWN takeoff height, then sends it to
+        its own first guided point.
+
+        One of these runs per UAV, so each transitions the moment it is at its
+        own height: with heights 50 / 60 / 70 the UAV at 50 m goes as soon as
+        it is there instead of holding until the highest has finished climbing.
+
+        Never raises: a fault here must not cancel the sibling tasks watching
+        the other UAVs of the same takeoff.
+        """
+        # A UAV that has not reached its height by now is not going to without
+        # help (failed climb, lost telemetry). Give up watching rather than
+        # leave a task polling for the rest of the server's life.
+        climb_timeout_s = 180
+
+        try:
+            uav = self.find_uav_by_id(uav_id)
+            # Skip a UAV whose height / waypoint is missing instead of raising:
+            # one unknown id must not abort the climb of every OTHER UAV.
+            if uav is None:
+                print(f"[check_height] skipping unknown UAV id {uav_id!r}")
+                return
+
+            key = int(uav.id)
+            if key not in heights:
+                print(f"[check_height] skipping UAV {key}: no takeoff height")
+                return
+
+            # i-th selected UAV -> i-th generated point (there is one point per
+            # selected UAV), not a fixed slot by id: with a selection other than
+            # UAVs 1..N the slot fell outside the generated points and the UAV
+            # was skipped.
+            if not (0 <= slot < len(res)):
+                print(
+                    f"[check_height] skipping UAV {key}: position {slot} "
+                    f"outside the {len(res)} generated waypoints"
+                )
+                return
+
+            height = heights[key]
+            reached = False
+            with move_on_after(climb_timeout_s):
+                while True:
+                    # Tolerate a telemetry gap: no fix yet simply means not
+                    # there yet, it must not drop this UAV out of the takeoff.
+                    position = uav.status.position
+                    ahl = position.ahl if position is not None else None
+                    if ahl is not None and ahl > height - 1:
+                        reached = True
+                        break
+                    await sleep(0.5)
+
+            if not reached:
+                print(
+                    f"[check_height] UAV {key} did not reach {height} m within "
+                    f"{climb_timeout_s} s -- not sent to its guided point"
+                )
+                return
+
+            coords = GPSCoordinate(lat=res[slot][0], lon=res[slot][1], ahl=height)
+            await uav.driver._send_fly_to_target_signal_single(uav, coords)
+            print(f"[check_height] UAV {key} reached {height} m -> guided point")
+        except Exception as e:
+            log.warning(f"[check_height] UAV {uav_id}: {e!r}")
+
     async def check_height(self, ids, res):
-        """Once airborne, sends each UAV to its first guided point at
-        takeoff_alt + slot * alt_diff, both entered by the operator at takeoff.
-        `alt` is only the height that counts as airborne."""
+        """Sends each UAV to its first guided point at takeoff_alt + slot *
+        alt_diff, both entered by the operator at takeoff.
+
+        Each UAV is watched independently and leaves as soon as it is at its
+        own height; it does not wait for the rest of the batch.
+        """
         from .socket.globalVariable import get_vtol_takeoff_height
 
         # {UAV id: height} of THIS takeoff. Kept here: a later takeoff replaces
         # the table, not this one.
         heights = get_vtol_takeoff_height()
-        # ids are sorted by id. Wait for the UAV that climbs highest.
-        top_id = max(ids, key=lambda u: heights.get(int(u), float("-inf")))
-        top_height = heights.get(int(top_id))
 
-        uav = self.find_uav_by_id(top_id)
-        if uav and top_height is not None:
-            while True:
-                ahl = uav.status.position.ahl
-                if ahl is not None and ahl > top_height - 1:
-                    for i, id in enumerate(ids):
-                        uav = self.find_uav_by_id(id)
-                        # Skip a UAV whose height / waypoint is missing
-                        # instead of raising: one unknown id must not abort the
-                        # climb of every OTHER UAV in this batch.
-                        if uav is None:
-                            print(f"[check_height] skipping unknown UAV id {id!r}")
-                            continue
-                        key = int(uav.id)
-                        if key not in heights:
-                            print(
-                                f"[check_height] skipping UAV {key}: no takeoff height"
-                            )
-                            continue
-                        # i-th selected UAV -> i-th generated point (there is one
-                        # point per selected UAV), not a fixed slot by id: with a
-                        # selection other than UAVs 1..N the slot fell outside
-                        # the generated points and the UAV was skipped.
-                        if not (0 <= i < len(res)):
-                            print(
-                                f"[check_height] skipping UAV {key}: position {i} "
-                                f"outside the {len(res)} generated waypoints"
-                            )
-                            continue
-                        coords = GPSCoordinate(
-                            lat=res[i][0],
-                            lon=res[i][1],
-                            ahl=heights[key],
-                        )
-                        await uav.driver._send_fly_to_target_signal_single(uav, coords)
-                    await sleep(5)
-                    break
-                await sleep(0.5)
+        async with open_nursery() as nursery:
+            for slot, uav_id in enumerate(ids):
+                nursery.start_soon(
+                    self._goto_first_guided_point, uav_id, slot, res, heights
+                )
 
     async def dispatch_to_uavs(
         self, message: FlockwaveMessage, sender: Client
@@ -2896,6 +2974,7 @@ async def handle_single_uav_operations(
     "X-UAV-MISSION",
     "X-UAV-AUTO",
     "X-UAV-QLOITER",
+    "X-UAV-MODE",
 )
 async def handle_multi_uav_operations(
     message: FlockwaveMessage, sender: Client, hub: MessageHub
@@ -2940,7 +3019,9 @@ async def handle_plan_mission(
     action "upload": {"plans": {uav_id: [item, ...]}} -> per UAV: terrain
         check, upload, read back and compare. A UAV that fails a check is not
         written at all.
-    action "read":   {"uav_id": id} -> the UAV's current mission.
+    action "read":   {"uav_id": id} -> the UAV's current mission, or
+        {"uav_ids": [...]} -> {uav_id: {"ok", "plan" | "reason"}}, read one
+        UAV at a time so several downloads never share the link at once.
     action "check":  {"plans": {...}} -> terrain problems only.
     action "set_current": {"uav_ids": [...], "seq": n, "command": name} ->
         Mission Planner's "Set WP" on each UAV (no mode change).
@@ -2977,14 +3058,42 @@ async def handle_plan_mission(
             results[uav_id] = await one(uav_id, plan or [], action == "upload")
         response.body["result"] = results
     elif action == "read":
-        uav = app.find_uav_by_id(body.get("uav_id"))
-        if uav is None:
-            response.body["error"] = "no such UAV"
+        # Batch form: {"uav_ids": [...]} -> {uav_id: {"ok": True, "plan": [...]}}
+        # or {"ok": False, "reason": ...} per UAV.
+        #
+        # Read ONE AT A TIME, never in parallel: a mission download is a round
+        # trip per waypoint (mission_plan.download), and running several at
+        # once interleaves that many MAVLink transfers on one radio link. One
+        # UAV that fails does not stop the others.
+        if body.get("uav_ids") is not None:
+            results = {}
+            for uav_id in body.get("uav_ids") or []:
+                uav = app.find_uav_by_id(uav_id)
+                if uav is None:
+                    results[uav_id] = {"ok": False, "reason": "no_such_uav"}
+                    continue
+                try:
+                    results[uav_id] = {
+                        "ok": True,
+                        "plan": await mission_plan.download(uav),
+                    }
+                except Exception as e:  # timeout, refusal: report, never crash
+                    log.warning(f"[plan mission] reading UAV {uav_id}: {e!r}")
+                    results[uav_id] = {
+                        "ok": False,
+                        "reason": "error",
+                        "detail": str(e),
+                    }
+            response.body["result"] = results
         else:
-            try:
-                response.body["result"] = await mission_plan.download(uav)
-            except Exception as e:
-                response.body["error"] = str(e)
+            uav = app.find_uav_by_id(body.get("uav_id"))
+            if uav is None:
+                response.body["error"] = "no such UAV"
+            else:
+                try:
+                    response.body["result"] = await mission_plan.download(uav)
+                except Exception as e:
+                    response.body["error"] = str(e)
     elif action == "set_current":
         results = {}
         for uav_id in body.get("uav_ids") or []:

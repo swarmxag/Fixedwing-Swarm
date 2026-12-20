@@ -107,6 +107,21 @@ class LoiterInsideFence(unittest.TestCase):
         with self.assertRaises(boundary.FenceViolation):
             runner.assign_goal_tasks([0], [self.north_of_south_edge(1000.0)])  # 1000 < 1050
 
+    def test_unknown_radius_of_a_connected_uav_is_refused_no_default(self):
+        saved = (state.master_flag, state.vehicles, state.pos_array)
+        runner._uav_loiter_radius_m = lambda i: None
+        state.master_flag, state.vehicles, state.pos_array = True, [object()], [5]
+        try:
+            with self.assertRaises(boundary.FenceViolation) as e:
+                runner.assign_goal_tasks([0], [self.north_of_south_edge(self.side_m / 2)])
+            self.assertIn("not known", str(e.exception))
+            self.assertEqual(state.active_goal_tasks, {})
+            state.vehicles = []  # no aircraft on this computer: nothing to check
+            runner.assign_goal_tasks([0], [self.north_of_south_edge(self.side_m / 2)])
+            self.assertIn(0, state.active_goal_tasks)
+        finally:
+            state.master_flag, state.vehicles, state.pos_array = saved
+
     def test_no_fence_or_origin_means_no_check(self):
         state.origin = None
         runner.assign_goal_tasks([0], [(1.0, 1.0)])

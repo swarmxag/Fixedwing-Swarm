@@ -10,27 +10,30 @@ import locatePosition
 from dronekit import LocationGlobalRelative
 from swarm_tasks.simulation import simulation as sim
 
-from medur_swarm import config, state
+from medur_swarm import config, heights, state
 from medur_swarm.uav.guidance import advance_bot_with_uav_pacing, pursuit_target_with_avoidance
 from medur_swarm.uav.management import remove_vehicle
 from medur_swarm.communication.dispatch import apply_pending_topology_command
 from medur_swarm.uav import airborne, topology
+from medur_swarm.uav.goto import send_goto
 
 
 def _drive_home_leg(i, b, goal):
     """Pace the bot toward `goal` (same field composition as
     goal/search/split) and send the real UAV a pursuit point corrected for
     other real UAVs' separation, at the commanded altitude every other
-    command flies (same_alt_flag / different_height)."""
+    command flies (heights.py)."""
     advance_bot_with_uav_pacing(i, b, goal, label="home")
     if state.master_flag and i < len(state.vehicles) and airborne.may_command(i):
         target = pursuit_target_with_avoidance(i, b)
         position = target if target is not None else (b.x, b.y)
         current_position = (position[0] * 2, position[1] * 2)
         lat, lon = locatePosition.cartToGeo(state.origin, config.END_DISTANCE, current_position)
-        alt = state.same_height if state.same_alt_flag else state.different_height[i]
+        alt = heights.height_for(i)  # operator's, else its own held height
+        if alt is None:
+            return  # no height known at all (no telemetry): send nothing
         point1 = LocationGlobalRelative(lat, lon, alt)
-        state.vehicles[i].simple_goto(point1)
+        send_goto(state.vehicles[i], point1)  # rate-limited: see uav/goto.py
 
 
 def run_home_command(data):

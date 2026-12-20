@@ -14,9 +14,10 @@ from swarm_tasks.modules.dispersion import disp_field
 from swarm_tasks.simulation import simulation as sim
 from swarm_tasks.tasks import area_coverage as cvg
 
-from medur_swarm import config, state
+from medur_swarm import config, heights, state
 from medur_swarm.utils import generate_points
-from medur_swarm.uav import airborne
+from medur_swarm.uav import airborne, loiter
+from medur_swarm.uav.goto import send_goto
 from medur_swarm.uav.guidance import (
     _drive_vehicle_towards,
     advance_bot_with_uav_pacing,
@@ -41,8 +42,17 @@ def run_guided_circle_command(data):
     if not (state.guided_circle_flag or data == b"guided_circle"):
         return
     goal_latlon = state.goal_latlon
-    guided_circle_radius = state.guided_circle_radius
     guided_circle_direction = state.guided_circle_direction
+    # The ring is the aircraft's own WP_LOITER_RAD (largest of the swarm, so
+    # every aircraft's orbit fits it), not the radius typed in the GCS.
+    guided_circle_radius = loiter.largest_radius_m(range(len(state.vehicles)))
+    if guided_circle_radius is None:
+        print(
+            "[guided-circle formation] WP_LOITER_RAD not known for every UAV "
+            "-- not started"
+        )
+        state.guided_circle_flag = False
+        return
     multiple_goals_latlon = generate_points(
         float(goal_latlon[-1][0]),
         float(goal_latlon[-1][1]),
@@ -114,9 +124,8 @@ def run_same_altitude_command(data):
     print("msg", data)
     decoded_index = data.decode("utf-8")  # Assuming utf-8 encoding, adjust if needed
     data1, height = decoded_index.split(",")
-    print(data1, height)
-    state.same_alt_flag = True
-    state.same_height = int(height)
+    heights.set_same(int(height))
+    print(f"[same] every UAV -> {state.same_height:g} m")
     if state.master_flag:
         from medur_swarm.tasks.altitude import request_altitude_change
 
@@ -198,36 +207,27 @@ def run_loiter_point_command(data):
                             if step <= len(state.vehicles):
                                 step += 1
                                 print("!!!!!!!!!!")
-                                if state.same_alt_flag:
-                                    point1 = LocationGlobalRelative(
-                                        float(base_lat),
-                                        float(base_lon),
-                                        state.same_height,
-                                    )
-                                else:
-                                    point1 = LocationGlobalRelative(
-                                        float(base_lat),
-                                        float(base_lon),
-                                        state.different_height[i],
-                                    )
                                 if airborne.may_command(i):  # see uav/airborne.py
-                                    state.vehicles[i].simple_goto(point1)
+                                    alt = heights.height_for(i)
+                                    if alt is not None:
+                                        point1 = LocationGlobalRelative(
+                                            float(base_lat), float(base_lon), alt
+                                        )
+                                        # One-shot (not resent next tick), so
+                                        # never rate-limited away: uav/goto.py.
+                                        send_goto(state.vehicles[i], point1, force=True)
                             if step == 100:
-                                if state.same_alt_flag:
-                                    point1 = LocationGlobalRelative(
-                                        float(base_lat),
-                                        float(base_lon),
-                                        state.same_height,
-                                    )
-                                else:
-                                    point1 = LocationGlobalRelative(
-                                        float(base_lat),
-                                        float(base_lon),
-                                        state.different_height[i],
-                                    )
                                 if airborne.may_command(i):  # see uav/airborne.py
-                                    state.vehicles[i].simple_goto(point1)
-                            if step != 100:
+                                    alt = heights.height_for(i)
+                                    if alt is not None:
+                                        point1 = LocationGlobalRelative(
+                                            float(base_lat), float(base_lon), alt
+                                        )
+                                        # One-shot (not resent next tick), so
+                                        # never rate-limited away: uav/goto.py.
+                                        send_goto(state.vehicles[i], point1, force=True)
+                            target_alt = heights.commanded(i)
+                            if step != 100 and target_alt is not None:
                                 current_altitude = state.vehicles[
                                     i
                                 ].location.global_relative_frame.alt
@@ -242,9 +242,9 @@ def run_loiter_point_command(data):
                                     float(base_lon),
                                 )
                                 if (
-                                    state.different_height[i] - 5
+                                    target_alt - 5
                                 ) <= current_altitude <= (
-                                    state.different_height[i] + 5
+                                    target_alt + 5
                                 ) and distance < 150:
                                     state.uav_home_pos = []
                                     step = 100

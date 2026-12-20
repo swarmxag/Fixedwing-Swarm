@@ -178,6 +178,14 @@ class Wiring(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertIn("radius_table(", b)
 
+    def test_goal_reads_the_aircraft_radius_and_never_sends_the_gcs_one(self):
+        b = self.block("goal")
+        order = ["height_guard.check(", "read_aircraft_radii(", "fence_guard.check_loiter(",
+                 "stop_socket()", "goal_socket("]
+        positions = [b.index(s) for s in order]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn('parameters.get("radius")', b)  # the GCS radius is not used
+
     def test_radius_setting_checks_before_writing(self):
         b = self.block("rad")
         self.assertLess(b.index("check_radius_change("), b.index("_set_parameter_single("))

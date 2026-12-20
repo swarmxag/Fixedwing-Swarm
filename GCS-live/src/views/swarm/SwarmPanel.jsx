@@ -462,9 +462,16 @@ const SwarmPanel = ({
       }
 
       if (Boolean(res?.body?.message)) {
+        // Each UAV's own new height, by UAV id (server: height_guard.ladder).
+        const heights = Object.entries(res?.body?.heights ?? {})
+          .sort(([a], [b]) => Number(a) - Number(b))
+          .map(([id, h]) => `UAV ${id} → ${h} m`)
+          .join(', ');
         dispatch(
           showNotification({
-            message: `Altitude is Successfully Changed`,
+            message: heights
+              ? `Altitude changed: ${heights}`
+              : `Altitude is Successfully Changed`,
             semantics: MessageSemantics.SUCCESS,
           })
         );

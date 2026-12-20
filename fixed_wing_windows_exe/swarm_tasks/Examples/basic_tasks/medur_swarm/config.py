@@ -89,6 +89,11 @@ SLEEP_TIMES = {
     1: 0.13,
 }
 
+# Shortest time between two GUIDED position commands (simple_goto) to one UAV,
+# seconds -- see uav/goto.py. Each one resets ArduPlane's altitude target to
+# the current altitude, so sending one every tick above stalls climbs.
+GOTO_MIN_INTERVAL_S = 1.0
+
 # --- GPS resync ---------------------------------------------------------
 
 # Seconds between real-GPS corrections per bot. Also how often an idle bot is
@@ -226,8 +231,8 @@ SEARCH_UAV_FLYBY_RADIUS_M = 100.0
 # Final-waypoint fly-by radius is the UAV's live loiter radius (WP_LOITER_RAD,
 # read per control tick by guidance._uav_loiter_radius_m) plus this margin, so
 # it tracks any in-flight loiter-radius change instead of being pinned to one
-# number. UAV_DEFAULT_LOITER_RADIUS_M is the fallback when telemetry is absent.
-UAV_DEFAULT_LOITER_RADIUS_M = 200.0
+# number. There is no default radius: when the aircraft's value is not known,
+# nothing that needs it is guessed (see uav/loiter.py).
 UAV_FINAL_WAYPOINT_RADIUS_MARGIN_M = 150.0
 # A goal whose loiter circle (live WP_LOITER_RAD plus this margin) would leave
 # the fence is refused. The server uses the same value (fence_guard.LOITER_MARGIN_M).

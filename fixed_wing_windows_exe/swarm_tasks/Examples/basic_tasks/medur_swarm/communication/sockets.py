@@ -18,7 +18,7 @@ import time
 
 from swarm_tasks.simulation import simulation as sim
 
-from medur_swarm import config, state
+from medur_swarm import config, heights, state
 from medur_swarm.communication import lifecycle, reliable, replica
 from medur_swarm.uav import connection as uav_connection
 from medur_swarm.uav import link_monitor
@@ -491,6 +491,8 @@ def _start_lifecycle():
     )
     name = "legacy" if LEGACY_MODE else "node%s" % NODE_ID
     replica.configure(os.path.join(folder, "%s_replica.json" % name))
+    # The operator's heights survive a restart (heights.py).
+    heights.configure(os.path.join(folder, "%s_heights.json" % name))
     lifecycle.open_journal(os.path.join(folder, "%s_journal.jsonl" % name))
     lifecycle.recover_journal(
         emit_to=lambda addr, sid, seq, status, why: reliable.emit_event(

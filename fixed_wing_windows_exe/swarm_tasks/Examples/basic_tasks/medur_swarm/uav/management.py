@@ -1,13 +1,16 @@
-"""Add/remove UAV: keeping pos_array/vehicles/s/different_height/uav_registry
-in lock-step whenever a UAV joins or leaves the connected fleet mid-mission."""
+"""Add/remove UAV: keeping pos_array/vehicles/s/uav_registry in lock-step
+whenever a UAV joins or leaves the connected fleet mid-mission. (Heights are
+kept by UAV id in heights.py, so they need no shifting here.)"""
 
 import swarm_tasks.controllers.potential_field as potf
 import locatePosition
 from dronekit import connect, LocationGlobalRelative
 
-from medur_swarm import config, state
+from medur_swarm import config, heights, state
 from medur_swarm.uav import airborne, link_monitor, topology
 from medur_swarm.uav.connection import connection_string_for_sysid
+from medur_swarm.uav.goto import send_goto
+from medur_swarm.uav.own_link import vehicle_class_for
 from medur_swarm.uav.telemetry import _resync_bot_position
 
 
@@ -47,18 +50,15 @@ def normalize_active_uav_order():
             len(state.vehicles),
         )
         return False
+    # Heights are kept by UAV id (heights.py), so reordering never moves them.
     combined = []
     for idx, sys_id in enumerate(state.pos_array):
-        height = (
-            state.different_height[idx] if idx < len(state.different_height) else 300
-        )
         pop_flag = state.pop_flag_arr[idx] if idx < len(state.pop_flag_arr) else 1
-        combined.append((int(sys_id), state.vehicles[idx], height, pop_flag))
+        combined.append((int(sys_id), state.vehicles[idx], pop_flag))
     combined.sort(key=lambda item: item[0])
     state.pos_array[:] = [item[0] for item in combined]
     state.vehicles[:] = [item[1] for item in combined]
-    state.different_height[:] = [item[2] for item in combined]
-    state.pop_flag_arr[:] = [item[3] for item in combined]
+    state.pop_flag_arr[:] = [item[2] for item in combined]
     rebuild_uav_home_positions()
     register_active_uavs()
     print("[uav-order] active order normalized", state.pos_array)
@@ -90,7 +90,11 @@ def add_uav_to_swarm(sys_id):
             except Exception:
                 pass
         vehicle = connect(
-            connection_str, baud=115200, heartbeat_timeout=30, source_system=253
+            connection_str,
+            baud=115200,
+            heartbeat_timeout=30,
+            source_system=253,
+            vehicle_class=vehicle_class_for(sys_id),
         )
         link_monitor.attach(vehicle)
         # The topology and active task indexes must stay in the same frame.
@@ -120,35 +124,21 @@ def add_uav_to_swarm(sys_id):
             )
             insert_index = len(state.pos_array)
             # A reconnected UAV is appended so an active mission's compacted
-            # indexes are not disturbed. It must nevertheless retain the
-            # altitude it had before removal, rather than inheriting the last
-            # active UAV's (often much higher) altitude.
-            previous_entry = state.uav_registry.get(sys_id, {})
-            restored_height = previous_entry.get("different_height")
+            # indexes are not disturbed. Its height is kept by UAV id
+            # (heights.py): the one the operator gave it, else none -- then it
+            # holds its own current height when first commanded.
             state.pos_array.append(sys_id)
             state.vehicles.append(vehicle)
             state.s.add_bot(insert_index, (x / 2, y / 2))
-            # different_height[i] is UAV i's height, so the new UAV's height
-            # must land at insert_index. The list can be longer than the fleet
-            # (state.py starts it with 15 entries): a plain append put the
-            # height past the end of the fleet while this UAV read a stale
-            # default. Cut the list to the fleet first.
-            del state.different_height[insert_index:]
-            while 0 < len(state.different_height) < insert_index:  # fleet > list
-                state.different_height.append(
-                    state.different_height[-1] + state.different_step
-                )
-            # Same rule as the copter code: the last UAV's height + the step
-            # of the last "different" command (the UAV it left is not restored).
-            if state.different_height:
-                new_height = state.different_height[-1] + state.different_step
+            heights.forget_held(sys_id)
+            given = heights.operator_height(sys_id)
+            if given is not None:
+                print(f"[add-link] UAV {sys_id} height {given:g} m (given earlier)")
             else:
-                new_height = restored_height if restored_height is not None else 300
-            state.different_height.append(new_height)
-            print(
-                "[add-link] UAV", sys_id, "height", new_height,
-                "(was", restored_height, "before removal)",
-            )
+                print(
+                    f"[add-link] UAV {sys_id}: no height given -- it holds its "
+                    f"current height until Change Altitude sets one"
+                )
             state.pop_flag_arr.append(1)
             # Empty (idle) per-UAV state for the new slot, same locked step
             topology.apply_addition(insert_index)
@@ -198,8 +188,7 @@ def remove_uav_from_swarm(remove_bot_num):
             entry = state.uav_registry.setdefault(remove_bot_num, {})
             entry["sys_id"] = remove_bot_num
             entry.setdefault("original_index", pop_bot_index)
-            if pop_bot_index < len(state.different_height):
-                entry["different_height"] = state.different_height[pop_bot_index]
+            heights.forget_held(remove_bot_num)  # an operator height is kept
             entry["active"] = False
             entry["index"] = None
             entry["connection"] = (
@@ -218,8 +207,6 @@ def remove_uav_from_swarm(remove_bot_num):
             state.vehicles.pop(pop_bot_index)
             state.s.remove_bot(pop_bot_index)
             remove_goal_task_index(pop_bot_index)
-            if pop_bot_index < len(state.different_height):
-                state.different_height.pop(pop_bot_index)
             if pop_bot_index < len(state.pop_flag_arr):
                 state.pop_flag_arr.pop(pop_bot_index)
             # Every other per-UAV structure, in the same locked step
@@ -333,13 +320,14 @@ def remove_vehicle():
     print(state.num_bots)
     print("!!!!!!!!!!!!pop_flag_arr!!!!!!!!!!!", state.pop_flag_arr)
     print("pop index", pop_bot_index)
-    state.same_alt_flag = False
+    # Heights are left as the operator gave them (they used to be switched out
+    # of Same Altitude and raised 2 m each here -- heights nobody gave).
+    heights.forget_held(index)
     state.uav_home_pos = []
     for i, vehicle in enumerate(state.vehicles):
         lat = vehicle.location.global_relative_frame.lat
         lon = vehicle.location.global_relative_frame.lon
         x, y = locatePosition.geoToCart(state.origin, config.END_DISTANCE, [lat, lon])
-        state.different_height[i] = state.different_height[i] + 2
         state.uav_home_pos.append((x / 2, y / 2))
     print("uav_home_pos", state.uav_home_pos)
     state.remove_flag = False
@@ -356,23 +344,21 @@ def remove_vehicle():
                     state.origin, config.END_DISTANCE, value
                 )
 
-                if state.same_alt_flag:
-                    point1 = LocationGlobalRelative(lat, lon, state.same_height)
-                else:
-                    point1 = LocationGlobalRelative(lat, lon, state.different_height[i])
-                if airborne.may_command(i):  # see uav/airborne.py
-                    state.vehicles[i].simple_goto(point1)
+                target = heights.height_for(i) if airborne.may_command(i) else None
+                if target is not None:  # see uav/airborne.py
+                    point1 = LocationGlobalRelative(lat, lon, target)
+                    send_goto(state.vehicles[i], point1)  # rate-limited: see uav/goto.py
                 alt = [0] * state.num_bots
                 alt_count = [0] * state.num_bots
                 for i, vehicle in enumerate(state.vehicles):
                     print("vehicle", vehicle, state.num_bots)
                     alt[i] = vehicle.location.global_relative_frame.alt
                     print("alt[vehicle]", alt[i])
-                    if (
-                        state.different_height[i] - 1.5
-                        <= alt[i]
-                        <= state.different_height[i] + 1.5
-                    ):
+                    wanted = heights.commanded(i)
+                    if alt[i] is None:
+                        continue
+                    # No height to reach (none given, none held): counts as there.
+                    if wanted is None or wanted - 1.5 <= alt[i] <= wanted + 1.5:
                         alt_count[i] = 1
                         print(alt_count, "alt_count")
                         if all(count == 1 for count in alt_count):

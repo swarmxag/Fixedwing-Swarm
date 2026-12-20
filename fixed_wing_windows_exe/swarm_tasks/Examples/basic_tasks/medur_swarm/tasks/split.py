@@ -18,8 +18,9 @@ from swarm_tasks.simulation import visualizer as viz
 
 import swarm_tasks
 
-from medur_swarm import boundary, config, state
+from medur_swarm import boundary, config, heights, state
 from medur_swarm.uav import airborne, link_monitor
+from medur_swarm.uav.goto import send_goto
 from medur_swarm.uav.management import remove_vehicle
 from medur_swarm.utils import (
     allocate_drones,
@@ -533,8 +534,14 @@ def _run_split_movement(selected_uav_ids, plan_backup=None):
                     # lane never finishes. Send the UAV to the point itself.
                     tx, ty = goal
                 else:
+                    distance = lookahead_distance_sim(i)
+                    if distance is None:
+                        # Loiter radius not known from the aircraft
+                        # (uav/loiter.py): no new target this tick, the
+                        # aircraft keeps the last one it was sent.
+                        continue
                     tx, ty = compute_lookahead_target(
-                        b.x, b.y, b.theta, rx / 2, ry / 2, distance=lookahead_distance_sim(i)
+                        b.x, b.y, b.theta, rx / 2, ry / 2, distance=distance
                     )
                 # Collision avoidance: nudge the target away from every
                 # OTHER real UAV's live GPS position within range. Computed
@@ -547,12 +554,11 @@ def _run_split_movement(selected_uav_ids, plan_backup=None):
                 lat, lon = locatePosition.cartToGeo(
                     state.origin, config.END_DISTANCE, [tx * 2, ty * 2]
                 )
-                if state.same_alt_flag:
-                    point1 = LocationGlobalRelative(lat, lon, state.same_height)
-                else:
-                    point1 = LocationGlobalRelative(lat, lon, state.different_height[i])
                 if airborne.may_command(i):  # see uav/airborne.py
-                    state.vehicles[i].simple_goto(point1)
+                    alt = heights.height_for(i)  # operator's, else its own held height
+                    if alt is not None:  # None: no telemetry at all, send nothing
+                        point1 = LocationGlobalRelative(lat, lon, alt)
+                        send_goto(state.vehicles[i], point1)  # rate-limited: see uav/goto.py
 
         state.s.time_elapsed += 1
         if state.master_flag and gui is not None:

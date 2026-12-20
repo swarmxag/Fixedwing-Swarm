@@ -50,6 +50,10 @@ const MESSAGES_WITH_RECEIPTS = {
   'X-UAV-socket': true,
   'X-UAV-MISSION': true,
   'X-UAV-AUTO': true,
+  // Generic mode change (QHover / QLand / QRTL / Manual / FBWA). The driver
+  // method is async, so the server answers with a receipt per UAV -- without
+  // this entry the client rejects that reply even though the mode was set.
+  'X-UAV-MODE': true,
   'X-UAV-QLAND': true,
   'X-LANDMISSION':true,
   'X-SETTINGS': true,

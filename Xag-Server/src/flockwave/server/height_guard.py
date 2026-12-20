@@ -1,10 +1,11 @@
 """Server-side gate: nothing flies at a height the operator did not give.
 
-A swarm computer starts on a default height table, and goes back to it after a
-restart or when another computer becomes master. So this does not trust what
-was sent: before a flying command it compares the heights the operator gave
-with the ones the master reports it is really using (the snapshot it already
-provides, Router.master_snapshot). Any target UAV that differs, for whatever
+A swarm computer has no default heights: a UAV has the height the operator gave
+it, or none (then it only holds its own current height). Heights can still be
+missing on the master -- another computer became master, its saved heights
+are older -- so this does not trust what was sent: before a flying command it
+compares the heights the operator gave with the ones the master reports, by
+UAV id (the snapshot it already provides, Router.master_snapshot). Any target UAV that differs, for whatever
 reason, refuses the command before anything is sent and the GUI receives
 "height_not_set|<message>". This works the same with one computer or many.
 
@@ -34,13 +35,38 @@ def _refusal(text):
     return f"{REFUSED}|{text}"
 
 
+def ladder(base, step, ids, snapshot):
+    """{UAV id: height} of a 'different' command -- the swarm computer's rule
+    (medur_swarm/heights.py): base + step * <position of the UAV among the
+    selected ids sorted by id>; nothing selected = every UAV the master flies."""
+    targets = sorted(set(_ints(ids))) or sorted(
+        set(_ints((snapshot or {}).get("uav_ids")))
+    )
+    return {u: float(base + step * k) for k, u in enumerate(targets)}
+
+
+def describe(heights):
+    return ", ".join(f"UAV {u} -> {h:g} m" for u, h in sorted(heights.items()))
+
+
+def note_heights(heights, swarm_ids=()):
+    """The master acknowledged 'different' with these {UAV id: height}."""
+    global _same_height
+    if _same_height is not None:
+        # Leaving Same Altitude: the swarm keeps every other UAV it flies at
+        # the shared height, so that is what each is expected to report now.
+        for uav_id in set(_expected) | set(_ints(swarm_ids)):
+            _expected[uav_id] = _same_height
+        _same_height = None
+    for uav_id, height in heights.items():
+        _expected[int(uav_id)] = float(height)
+
+
 def note_different(base, step, ids, snapshot):
-    """The master acknowledged 'different'. It computes base + step * <position
-    of the UAV in its own list>, so that list is needed to know each height."""
-    swarm_ids = _ints((snapshot or {}).get("uav_ids"))
-    for uav_id in _ints(ids) or swarm_ids:
-        if uav_id in swarm_ids:
-            _expected[uav_id] = base + step * swarm_ids.index(uav_id)
+    """The master acknowledged 'different'. Returns the heights it set."""
+    heights = ladder(base, step, ids, snapshot)
+    note_heights(heights, (snapshot or {}).get("uav_ids"))
+    return heights
 
 
 def note_same(height):
@@ -66,12 +92,12 @@ def check(ids, snapshot):
         ok = _same_height is not None and altitude.get("same_height") == _same_height
         missing = [] if ok else targets
     else:
-        table = altitude.get("different_height") or []
+        # The master's heights by UAV id; a UAV it has none for is missing.
+        reported = altitude.get("heights") or {}
         missing = [
             u
             for u in targets
-            if swarm_ids.index(u) >= len(table)
-            or _expected.get(u) != table[swarm_ids.index(u)]
+            if reported.get(str(u)) is None or _expected.get(u) != reported[str(u)]
         ]
     if not missing:
         return None

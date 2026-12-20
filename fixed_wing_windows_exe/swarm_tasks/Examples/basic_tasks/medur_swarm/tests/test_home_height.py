@@ -40,7 +40,7 @@ class HomeHeight(unittest.TestCase):
     def setUp(self):
         self.saved = (
             state.master_flag, state.vehicles, state.origin, state.same_alt_flag,
-            state.same_height, list(state.different_height),
+            state.same_height, dict(state.uav_heights),
             state.pos_array, set(state.command_uavs),
         )
         self.paced = []
@@ -57,14 +57,13 @@ class HomeHeight(unittest.TestCase):
         state.pos_array = [1, 2, 3]
         state.command_uavs = {1, 2, 3}  # airborne when the command was given
         state.same_alt_flag = False
-        state.different_height[:3] = [100, 110, 120]
+        state.uav_heights = {1: 100, 2: 110, 3: 120}
 
     def tearDown(self):
         (
             state.master_flag, state.vehicles, state.origin, state.same_alt_flag,
-            state.same_height, heights, state.pos_array, state.command_uavs,
+            state.same_height, state.uav_heights, state.pos_array, state.command_uavs,
         ) = self.saved
-        state.different_height[:] = heights
         (
             home.advance_bot_with_uav_pacing, home.pursuit_target_with_avoidance,
             home.LocationGlobalRelative,
@@ -83,8 +82,8 @@ class HomeHeight(unittest.TestCase):
         self.assertEqual([self.drive(i)[2] for i in range(3)], [150, 150, 150])
 
     def test_stays_with_its_uav_when_one_ahead_is_removed(self):
-        # removal compacts vehicles and different_height together
-        state.different_height[:2] = [100, 120]
+        # UAV 2 removed: UAV 3 moves to index 1 and keeps its own height
+        state.pos_array = [1, 3]
         state.vehicles = [FakeVehicle(), FakeVehicle()]
         self.assertEqual(self.drive(1)[2], 120)
 

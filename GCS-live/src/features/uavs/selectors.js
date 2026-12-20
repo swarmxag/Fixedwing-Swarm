@@ -859,3 +859,33 @@ export const getUAVIdsSortedByErrorCode = createSelector(
       ['desc']
     )
 );
+
+/**
+ * Returns the flight mode reported by each selected UAV, plus a single summary
+ * mode for the whole selection.
+ *
+ * `mode` is the one mode every selected UAV reports, or undefined when they
+ * disagree (`mixed`) or when nothing has been reported yet. The toolbar's mode
+ * selector lights a segment only from this -- it shows what the aircraft ARE
+ * doing, which is not necessarily the last mode an operator asked for (the
+ * autopilot can refuse a mode change).
+ *
+ * Modes are the lowercase names the server's autopilot layer reports, e.g.
+ * 'guided', 'auto', 'qloiter', 'rth'.
+ */
+export const getFlightModesOfSelectedUAVs = createSelector(
+  getSelectedUAVIds,
+  getUAVIdToStateMapping,
+  (uavIds, uavsById) => {
+    const perUAV = uavIds.map((uavId) => ({
+      id: uavId,
+      mode: uavsById[uavId]?.mode,
+    }));
+    const modes = new Set(perUAV.map(({ mode }) => mode).filter(Boolean));
+    return {
+      perUAV,
+      mode: modes.size === 1 ? [...modes][0] : undefined,
+      mixed: modes.size > 1,
+    };
+  }
+);

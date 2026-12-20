@@ -18,7 +18,7 @@ import os
 import threading
 import time
 
-from medur_swarm import state
+from medur_swarm import heights, state
 from medur_swarm.communication import lifecycle
 
 SCHEMA = 1
@@ -78,11 +78,10 @@ def build_snapshot(node, epoch):
             "radius": jsonable(getattr(state, "guided_circle_radius", None)),
             "direction": jsonable(getattr(state, "guided_circle_direction", None)),
         },
-        "altitude": {
-            "different_height": jsonable(getattr(state, "different_height", None)),
-            "same_height": jsonable(getattr(state, "same_height", None)),
-            "same_alt_flag": jsonable(getattr(state, "same_alt_flag", None)),
-        },
+        # {"heights": {uav id: m}, "same_height", "same_alt_flag"} -- only
+        # what the operator gave (heights.py); the server's height check
+        # compares it with what the operator sent.
+        "altitude": jsonable(heights.snapshot()),
         "commands": lifecycle.history(50),
     }
 

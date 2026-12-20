@@ -97,6 +97,22 @@ FORCE_MAGIC = 21196
 #: value
 nan = float("nan")
 
+#: Flight modes a client is allowed to request through X-UAV-MODE, by the
+#: lowercase names the autopilot layer uses (ArduPlane's custom mode table --
+#: note 'qrth' and 'rth', not 'qrtl' and 'rtl'). Modes that need more than a
+#: mode change to be safe, or that the server itself drives (takeoff, auto,
+#: guided), are deliberately absent; they keep their own commands.
+SETTABLE_FLIGHT_MODES = frozenset(
+    (
+        "fbwa",
+        "manual",
+        "qhover",
+        "qland",
+        "qloiter",
+        "qrth",
+    )
+)
+
 
 def transport_options_to_channel(options: Optional[TransportOptions]) -> str:
     """Converts a transport options object sent by the user to a specific
@@ -794,12 +810,11 @@ class MAVLinkDriver(UAVDriver["MAVLinkUAV"]):
     async def _send_fly_to_target_signal_single(
         self, uav: "MAVLinkUAV", target: GPSCoordinate
     ) -> None:
-        from flockwave.server.socket.globalVariable import getAlts
-
-        alts = getAlts()
-        alt = 40
+        # The target carries its height (ahl). If it has none, alt=None makes
+        # fly_to keep the UAV's current height -- never a made-up one (this
+        # used to be a hard-coded 40 m).
         await uav.driver._send_guided_mode_single(uav)
-        await uav.fly_to(target, alt)
+        await uav.fly_to(target, None)
 
     async def _send_mission_download_signal_single(self, uav: "MAVLinkUAV") -> None:
         status = GeofenceStatus()
@@ -1007,6 +1022,27 @@ class MAVLinkDriver(UAVDriver["MAVLinkUAV"]):
     ) -> None:
         channel = transport_options_to_channel(transport)
         await uav.set_mode("auto", channel=channel)
+
+    async def _send_flight_mode_single(
+        self, uav: "MAVLinkUAV", *, mode: str, transport=None
+    ) -> None:
+        # One handler for every mode the GCS mode selector offers, instead of a
+        # near-identical _send_<name>_mode_single() per mode. The name is
+        # resolved against the autopilot's own mode table
+        # (ArduPlane: 'qhover', 'qland', 'qrth', 'manual', 'fbwa', ...), so an
+        # autopilot that does not know a mode rejects it rather than silently
+        # entering whatever shares that number.
+        if not isinstance(mode, str) or not mode:
+            raise RuntimeError("Flight mode must be a non-empty name")
+
+        if mode not in SETTABLE_FLIGHT_MODES:
+            # Deliberately an allowlist: the mode arrives straight from a client
+            # message, and set_mode() also accepts bare numbers, so an unchecked
+            # value could select any mode the autopilot has.
+            raise RuntimeError(f"Flight mode {mode!r} cannot be set from the GCS")
+
+        channel = transport_options_to_channel(transport)
+        await uav.set_mode(mode, channel=channel)
 
     async def _send_shutdown_signal_broadcast(self, *, transport=None) -> None:
         channel = transport_options_to_channel(transport)

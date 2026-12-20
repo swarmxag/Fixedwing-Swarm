@@ -39,6 +39,8 @@ class FakeVehicle:
     def __init__(self):
         self.mode = types.SimpleNamespace(name=MODE)
         self.armed = True
+        # Every ArduPlane has one; the swarm uses no default (uav/loiter.py).
+        self.parameters = {"WP_LOITER_RAD": 300.0}
 
 
 def fake_connect():
