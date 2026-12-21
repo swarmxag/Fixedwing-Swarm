@@ -51,8 +51,10 @@ _mod(
     fetch_location=lambda: None,
 )
 _mod("medur_swarm.uav.link_monitor", link_states=lambda: {})
+_mod("medur_swarm.uav.telemetry", sync_bot_headings=lambda: None)
 sys.modules["medur_swarm.uav"].connection = sys.modules["medur_swarm.uav.connection"]
 sys.modules["medur_swarm.uav"].link_monitor = sys.modules["medur_swarm.uav.link_monitor"]
+sys.modules["medur_swarm.uav"].telemetry = sys.modules["medur_swarm.uav.telemetry"]
 medur.state, medur.config = state, sys.modules["medur_swarm.config"]
 _mod("swarm_tasks")
 _mod("swarm_tasks.simulation")

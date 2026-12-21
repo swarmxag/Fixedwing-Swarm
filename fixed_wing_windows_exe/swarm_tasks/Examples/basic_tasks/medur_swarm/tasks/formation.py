@@ -28,6 +28,7 @@ from medur_swarm.communication.dispatch import (
     check_for_new_command,
 )
 from medur_swarm.uav import topology
+from medur_swarm.uav.telemetry import sync_bot_headings
 
 
 def run_guided_circle_command(data):
@@ -159,6 +160,7 @@ def run_loiter_point_command(data):
         state.s = sim.Simulation(
             state.uav_home_pos, num_bots=len(state.pos_array), env_name=state.file_name
         )
+        sync_bot_headings()  # bots start along their UAV's heading
 
     state.index = "data"
 
@@ -262,6 +264,7 @@ def run_loiter_point_command(data):
                                         num_bots=len(state.pos_array),
                                         env_name=state.file_name,
                                     )
+                                    sync_bot_headings()  # along their UAV's heading
                         if i < len(state.robots):
                             state.robots[i] = (x / 2, y / 2)
                         msg = ",".join(

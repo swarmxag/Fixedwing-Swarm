@@ -153,7 +153,7 @@ GROUNDSPEED_PACING = True
 LEASH_PACING = True
 # Gap the leash holds between the bot and its UAV, metres. About 20 m of it is
 # used up by a 1 s telemetry delay, so 75 flies as roughly 55 m.
-UAV_BOT_GAP_M = 75.0
+UAV_BOT_GAP_M = 50.0
 # Waypoint distance ahead of the BOT, metres. None -> each UAV's live
 # WP_LOITER_RAD + UAV_LOOKAHEAD_RADIUS_MARGIN_M. A target only just outside the
 # loiter circle makes ArduPlane fly alongside it, so keep the margin generous.
@@ -181,6 +181,34 @@ BOT_AVOID_TANGENT_GAIN = 25.0
 # preempt, a blocking telemetry read) advances the bot by at most this much
 # time's worth of travel instead of teleporting it forward.
 BOT_STEP_MAX_DT_S = 0.5
+
+# --- Bot turns like its aircraft (uav/guidance.py arc_limited_turn) ---------
+#
+# Bot.move turns through almost any angle in one tick, while the aircraft
+# swings round a wide turn. On every new goal or direction change the bot
+# snapped round, so the two separated by 120-450 m for 4-30 s (18 Dec logs)
+# and bot-to-bot avoidance protected the wrong positions. The bot now flies
+# circular arcs: turning by step/R while moving `step` keeps the path radius
+# exactly R at any speed (leash-slowed or not).
+#   R = the UAV's own |WP_LOITER_RAD| (read-only, live; usually 300 m), never
+#       tighter than the bank radius V^2/(g*tan(UAV_MAX_BANK_DEG)) -- 85 m at
+#       22 m/s for 30 deg. The bank radius alone while WP_LOITER_RAD is not
+#       known yet, or with BOT_TURN_RADIUS_FROM_LOITER = False.
+# A waypoint inside the bot's turn circle counts as passed (no orbiting it).
+# Goal loiter circle: joined on a bank-radius arc, then flown in the
+# aircraft's loiter direction. Set UAV_MAX_BANK_DEG to the aircraft's
+# ROLL_LIMIT_DEG. BOT_TURN_LIMIT = False -> the old instant turn everywhere.
+BOT_TURN_LIMIT = True
+BOT_TURN_RADIUS_FROM_LOITER = True
+# Bot turn radius = WP_LOITER_RAD x this (only with BOT_TURN_RADIUS_FROM_LOITER).
+# 1.0 -> 300 m for a 300 m loiter radius, 0.5 -> 150 m, 0.3 -> 90 m. Search /
+# split lanes are ~100 m apart with ~180 m lane-end loops: a turn wider than
+# the loop skips the Bezier path, so keep it <= ~0.6 there. Each bot prints
+# "[bot-turn]" with the radius it uses whenever that changes.
+BOT_TURN_LOITER_SCALE = 0.5
+UAV_MAX_BANK_DEG = 60.0
+# Bank-radius speed floor, m/s.
+BOT_TURN_MIN_SPEED_MPS = 20.0
 
 # --- Final-goal -> guided-circle handoff (tasks/runner.py) -----------------
 #

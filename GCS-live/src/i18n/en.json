@@ -28,12 +28,14 @@
     "surveySuccesful": "Survey successful"
   },
   "UAVOpButtonGrp": {
+    "arm": "Arm",
     "armMotors": "Arm motors",
     "autoPan": "Keep this UAV centred on the map",
     "autoPanNeedsOne": "Select exactly one UAV to follow it on the map",
     "broadcast": "All UAVs (broadcast)",
     "cancel": "Cancel",
     "confirmBody": {
+      "arm": "The propellers can start turning. Check that everyone is clear.",
       "disarm": "The motors stop immediately. An airborne aircraft will fall.",
       "generic": "This cannot be undone from the GCS.",
       "reboot": "The autopilot restarts. An airborne aircraft loses guidance until it comes back up.",
@@ -41,7 +43,9 @@
       "shutdown": "The autopilots shut down and cannot be restarted from the GCS - each aircraft has to be power-cycled by hand."
     },
     "confirmTitle": "{{action}} on {{count}} UAV?",
-    "confirmTitle_plural": "{{action}} on {{count}} UAVs?",
+    "confirmTitleBroadcast": "{{action}} on all UAVs?",
+    "confirmTitle_other": "{{action}} on {{count}} UAVs?",
+    "disarm": "Disarm",
     "disarmMotors": "Disarm motors",
     "flashLights": "Flash lights",
     "flight": "Flight",
@@ -58,7 +62,7 @@
     "selectFirst": "Select a UAV first",
     "selection": "Selection",
     "selectionCount": "{{count}} UAV",
-    "selectionCount_plural": "{{count}} UAVs",
+    "selectionCount_other": "{{count}} UAVs",
     "sleep": "Sleep",
     "takeOff": "Takeoff",
     "takeoffSettings": "Takeoff heights and terrain check"

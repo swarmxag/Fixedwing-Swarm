@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import isEmpty from 'lodash-es/isEmpty';
 import PropTypes from 'prop-types';
 import React from 'react';
@@ -37,7 +38,6 @@ import Tune from '@material-ui/icons/Tune';
 import { TooltipWithContainerFromContext as Tooltip } from '~/containerContext';
 
 import Colors from '~/components/colors';
-import ToolbarDivider from '~/components/ToolbarDivider';
 import FlightModeSelector from '~/components/uavs/FlightModeSelector';
 import TakeoffSettingsPopover from '~/components/uavs/TakeoffSettingsPopover';
 
@@ -82,10 +82,24 @@ const useStyles = makeStyles((theme) => ({
     whiteSpace: 'nowrap',
   },
 
-  labelledGroup: {
+  section: {
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'center',
+    margin: theme.spacing(0, 0.5),
+  },
+
+  // Sections of a full-size toolbar. The separator belongs to the section and
+  // not between them, so that none is left dangling when the toolbar wraps.
+  separatedSection: {
+    borderLeft: `1px solid ${theme.palette.divider}`,
+    boxSizing: 'border-box',
+    display: 'inline-flex',
+    margin: 0,
+    maxWidth: '100%',
+    minHeight: 48,
+    padding: theme.spacing(0, 1),
+    verticalAlign: 'top',
   },
 
   actionButton: {
@@ -94,16 +108,26 @@ const useStyles = makeStyles((theme) => ({
     whiteSpace: 'nowrap',
   },
 
+  arm: {
+    backgroundColor: Colors.warning,
+    color: theme.palette.getContrastText(Colors.warning),
+
+    '&:hover': {
+      backgroundColor: Colors.seriousWarning,
+    },
+  },
+
   destructive: {
     color: Colors.error,
   },
 }));
 
 /**
- * Actions that are irreversible, or that would drop an airborne aircraft out of
- * the sky, and therefore ask before they run. Keyed by the id used below.
+ * Actions that are irreversible, that can spin the propellers up, or that would
+ * drop an airborne aircraft out of the sky, and therefore ask before they run.
+ * Keyed by the id used below.
  */
-const CONFIRMABLE = new Set(['disarm', 'reboot', 'shutdown', 'remove']);
+const CONFIRMABLE = new Set(['arm', 'disarm', 'reboot', 'shutdown', 'remove']);
 
 /**
  * Flight-mode segment ids whose operation in `OPERATION_MAP` is named something
@@ -129,7 +153,6 @@ const UAVOperationsButtonGroup = ({
   requestRemovalOfUAVsMarkedAsGone,
   selectedUAVIds,
   size,
-  startSeparator,
   t,
   autopan,
   changeAlt,
@@ -250,24 +273,31 @@ const UAVOperationsButtonGroup = ({
     }
   };
 
-  // Every overflow entry in one table, so the menu, the confirmation copy and
-  // the handler cannot drift apart.
-  const overflowActions = [
+  // Shown next to the flight modes instead of in the overflow menu: arming is
+  // part of every launch, and disarming has to be within reach right after it.
+  const motorActions = [
     {
       id: 'arm',
       label: t('UAVOpButtonGrp.armMotors'),
-      icon: <PlayArrow fontSize='small' htmlColor={Colors.warning} />,
-      disabled: isSelectionEmpty,
+      shortLabel: t('UAVOpButtonGrp.arm'),
+      icon: <PlayArrow />,
+      className: classes.arm,
+      variant: 'contained',
       run: turnMotorsOn,
     },
     {
       id: 'disarm',
       label: t('UAVOpButtonGrp.disarmMotors'),
-      icon: <Clear fontSize='small' htmlColor={Colors.warning} />,
-      disabled: isSelectionEmpty,
+      shortLabel: t('UAVOpButtonGrp.disarm'),
+      icon: <Clear />,
+      variant: 'outlined',
       run: turnMotorsOff,
     },
-    { id: 'divider-1', divider: true },
+  ];
+
+  // Every overflow entry in one table, so the menu, the confirmation copy and
+  // the handler cannot drift apart.
+  const overflowActions = [
     {
       id: 'properties',
       label: t('UAVOpButtonGrp.properties'),
@@ -275,7 +305,7 @@ const UAVOperationsButtonGroup = ({
       disabled: !isSelectionSingle,
       run: () => openUAVDetailsDialog(selectedUAVIds[0]),
     },
-    { id: 'divider-2', divider: true },
+    { id: 'divider', divider: true },
     {
       id: 'reboot',
       label: t('UAVOpButtonGrp.reboot'),
@@ -302,7 +332,7 @@ const UAVOperationsButtonGroup = ({
     },
   ];
 
-  const runOverflowAction = (action) => {
+  const runAction = (action) => {
     overflowPopupState.close();
     if (CONFIRMABLE.has(action.id)) {
       setPendingAction(action);
@@ -316,43 +346,83 @@ const UAVOperationsButtonGroup = ({
     setPendingAction(null);
   };
 
-  const targetCount = broadcast ? undefined : selectedUAVIds.length;
+  const tools = (
+    <>
+      <Tooltip
+        content={
+          isSelectionSingle
+            ? t('UAVOpButtonGrp.autoPan')
+            : t('UAVOpButtonGrp.autoPanNeedsOne')
+        }
+      >
+        <Box>
+          <IconButton
+            aria-label={t('UAVOpButtonGrp.autoPan')}
+            aria-pressed={isFollowingSelection}
+            color={isFollowingSelection ? 'primary' : 'default'}
+            disabled={!isSelectionSingle}
+            size={iconSize}
+            onClick={handleAutoPan}
+          >
+            <GpsFixed fontSize={fontSize} />
+          </IconButton>
+        </Box>
+      </Tooltip>
+
+      <Tooltip content={t('UAVOpButtonGrp.takeoffSettings')}>
+        <IconButton
+          aria-label={t('UAVOpButtonGrp.takeoffSettings')}
+          size={iconSize}
+          {...bindTrigger(takeoffSettingsPopupState)}
+        >
+          <Tune fontSize={fontSize} />
+        </IconButton>
+      </Tooltip>
+
+      <Tooltip content={t('UAVOpButtonGrp.more')}>
+        <IconButton
+          aria-label={t('UAVOpButtonGrp.more')}
+          size={iconSize}
+          {...bindTrigger(overflowPopupState)}
+        >
+          <MoreVert fontSize={fontSize} />
+        </IconButton>
+      </Tooltip>
+    </>
+  );
+
+  const sectionClass = clsx(
+    classes.section,
+    !hideSeparators && classes.separatedSection
+  );
 
   return (
     <>
-      {!hideSeparators && startSeparator && (
-        <ToolbarDivider orientation='vertical' />
-      )}
-
       {!isCompact && (
-        <>
-          <Box className={classes.labelledGroup} mx={0.5}>
-            <Typography
-              className={classes.groupLabel}
-              color='textSecondary'
-              component='span'
-              variant='caption'
-            >
-              {t('UAVOpButtonGrp.selection')}
-            </Typography>
-            <Chip
-              label={
-                broadcast
-                  ? t('UAVOpButtonGrp.broadcast')
-                  : t('UAVOpButtonGrp.selectionCount', {
-                      count: selectedUAVIds.length,
-                    })
-              }
-              size='small'
-              variant='outlined'
-            />
-          </Box>
-
-          {!hideSeparators && <ToolbarDivider orientation='vertical' />}
-        </>
+        <Box className={sectionClass}>
+          <Typography
+            className={classes.groupLabel}
+            color='textSecondary'
+            component='span'
+            variant='caption'
+          >
+            {t('UAVOpButtonGrp.selection')}
+          </Typography>
+          <Chip
+            label={
+              broadcast
+                ? t('UAVOpButtonGrp.broadcast')
+                : t('UAVOpButtonGrp.selectionCount', {
+                    count: selectedUAVIds.length,
+                  })
+            }
+            size='small'
+            variant='outlined'
+          />
+        </Box>
       )}
 
-      <Box className={classes.labelledGroup} mx={0.5}>
+      <Box className={sectionClass}>
         {!isCompact && (
           <Typography
             className={classes.groupLabel}
@@ -430,9 +500,7 @@ const UAVOperationsButtonGroup = ({
         </Box>
       </Box>
 
-      {!hideSeparators && <ToolbarDivider orientation='vertical' />}
-
-      <Box mx={0.5}>
+      <Box className={sectionClass}>
         <FlightModeSelector
           disabled={isSelectionEmpty}
           mixed={flightModes.mixed}
@@ -440,51 +508,55 @@ const UAVOperationsButtonGroup = ({
           size={size}
           value={flightModes.mode}
           onChange={handleModeChange}
-        />
+        >
+          <Box className={classes.group}>
+            {motorActions.map((action) => (
+              <Tooltip
+                key={action.id}
+                content={
+                  isSelectionEmpty
+                    ? t('UAVOpButtonGrp.selectFirst')
+                    : action.label
+                }
+              >
+                <Box>
+                  {isCompact ? (
+                    <IconButton
+                      aria-label={action.label}
+                      className={action.className}
+                      disabled={isSelectionEmpty}
+                      size={iconSize}
+                      onClick={() => runAction(action)}
+                    >
+                      {action.icon}
+                    </IconButton>
+                  ) : (
+                    <Button
+                      disableElevation
+                      className={clsx(classes.actionButton, action.className)}
+                      disabled={isSelectionEmpty}
+                      size='small'
+                      startIcon={action.icon}
+                      variant={action.variant}
+                      onClick={() => runAction(action)}
+                    >
+                      {action.shortLabel}
+                    </Button>
+                  )}
+                </Box>
+              </Tooltip>
+            ))}
+          </Box>
+        </FlightModeSelector>
       </Box>
 
-      {!hideSeparators && <ToolbarDivider orientation='vertical' />}
-
-      <Tooltip
-        content={
-          isSelectionSingle
-            ? t('UAVOpButtonGrp.autoPan')
-            : t('UAVOpButtonGrp.autoPanNeedsOne')
-        }
-      >
-        <Box>
-          <IconButton
-            aria-label={t('UAVOpButtonGrp.autoPan')}
-            aria-pressed={isFollowingSelection}
-            color={isFollowingSelection ? 'primary' : 'default'}
-            disabled={!isSelectionSingle}
-            size={iconSize}
-            onClick={handleAutoPan}
-          >
-            <GpsFixed fontSize={fontSize} />
-          </IconButton>
+      {hideSeparators ? (
+        tools
+      ) : (
+        <Box className={sectionClass}>
+          <Box className={classes.group}>{tools}</Box>
         </Box>
-      </Tooltip>
-
-      <Tooltip content={t('UAVOpButtonGrp.takeoffSettings')}>
-        <IconButton
-          aria-label={t('UAVOpButtonGrp.takeoffSettings')}
-          size={iconSize}
-          {...bindTrigger(takeoffSettingsPopupState)}
-        >
-          <Tune fontSize={fontSize} />
-        </IconButton>
-      </Tooltip>
-
-      <Tooltip content={t('UAVOpButtonGrp.more')}>
-        <IconButton
-          aria-label={t('UAVOpButtonGrp.more')}
-          size={iconSize}
-          {...bindTrigger(overflowPopupState)}
-        >
-          <MoreVert fontSize={fontSize} />
-        </IconButton>
-      </Tooltip>
+      )}
 
       <TakeoffSettingsPopover
         altitude={takeoffAlts}
@@ -511,7 +583,7 @@ const UAVOperationsButtonGroup = ({
             <MenuItem
               key={action.id}
               disabled={action.disabled}
-              onClick={() => runOverflowAction(action)}
+              onClick={() => runAction(action)}
             >
               <ListItemIcon style={{ minWidth: 36 }}>
                 {action.icon}
@@ -533,10 +605,14 @@ const UAVOperationsButtonGroup = ({
         onClose={() => setPendingAction(null)}
       >
         <DialogTitle>
-          {t('UAVOpButtonGrp.confirmTitle', {
-            action: pendingAction?.label ?? '',
-            count: targetCount ?? 0,
-          })}
+          {broadcast
+            ? t('UAVOpButtonGrp.confirmTitleBroadcast', {
+                action: pendingAction?.label ?? '',
+              })
+            : t('UAVOpButtonGrp.confirmTitle', {
+                action: pendingAction?.label ?? '',
+                count: selectedUAVIds.length,
+              })}
         </DialogTitle>
         <DialogContent>
           <DialogContentText>
@@ -551,11 +627,15 @@ const UAVOperationsButtonGroup = ({
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setPendingAction(null)}>
+          {/* A second Enter or Space right after pressing Arm must not arm. */}
+          <Button
+            autoFocus={pendingAction?.id === 'arm'}
+            onClick={() => setPendingAction(null)}
+          >
             {t('UAVOpButtonGrp.cancel')}
           </Button>
           <Button
-            autoFocus
+            autoFocus={pendingAction?.id !== 'arm'}
             style={{ color: Colors.error }}
             onClick={confirmPendingAction}
           >
@@ -585,7 +665,6 @@ UAVOperationsButtonGroup.propTypes = {
   selectedUAVIds: PropTypes.arrayOf(PropTypes.string),
   hideSeparators: PropTypes.bool,
   size: PropTypes.oneOf(['small', 'medium']),
-  startSeparator: PropTypes.bool,
   t: PropTypes.func,
   changeAlt: PropTypes.func,
   changeAltDiff: PropTypes.func,

@@ -16,6 +16,7 @@ from medur_swarm.uav.management import remove_vehicle
 from medur_swarm.communication.dispatch import apply_pending_topology_command
 from medur_swarm.uav import airborne, topology
 from medur_swarm.uav.goto import send_goto
+from medur_swarm.uav.telemetry import sync_bot_headings
 
 
 def _drive_home_leg(i, b, goal):
@@ -61,6 +62,7 @@ def run_home_command(data):
         state.s = sim.Simulation(
             state.uav_home_pos, num_bots=len(state.pos_array), env_name=state.file_name
         )
+        sync_bot_headings()  # bots start along their UAV's heading
         state.home_flag = True
     bot_array_home = [0] * state.num_bots
     all_bot_reach_flag_home = False
@@ -124,6 +126,7 @@ def run_home_return_final_leg(data):
         state.s = sim.Simulation(
             state.uav_home_pos, num_bots=len(state.pos_array), env_name=state.file_name
         )
+        sync_bot_headings()  # bots start along their UAV's heading
         state.home_flag1 = True
     bot_array_home = [0] * state.num_bots
     all_bot_reach_flag_home = False

@@ -6,6 +6,53 @@ import time
 import locatePosition
 
 from medur_swarm import config, state
+from math import isfinite, radians
+
+
+def compass_to_math_rad(heading_deg):
+    """
+    Converts a compass heading (degrees, 0=N, clockwise)
+    to a standard math angle (radians, 0=+x axis, counter-clockwise).
+    """
+    math_deg = (90 - heading_deg) % 360
+    return radians(math_deg)
+
+
+def uav_theta(i):
+    """Vehicle i's live compass heading as a bot theta (sim frame: +x east,
+    +y north, as geoToCart builds it), or None while the vehicle reports no
+    heading -- the bot then keeps the theta it has."""
+    try:
+        heading = state.vehicles[i].heading
+        if heading is None:
+            return None
+        heading = float(heading)
+    except Exception:
+        return None
+    if not isfinite(heading):
+        return None
+    return compass_to_math_rad(heading)
+
+
+def sync_bot_heading(i):
+    """Point bot i along its UAV's live heading. Call it wherever the bot is
+    put on its UAV's position, so it starts where the aircraft is pointing --
+    the bot turns no faster than the aircraft (guidance.bank_limited_heading),
+    so a stale heading would cost a needless turn of both."""
+    if state.s is None or i >= len(state.s.swarm) or i >= len(state.vehicles):
+        return
+    theta = uav_theta(i)
+    if theta is not None:
+        state.s.swarm[i].theta = theta
+
+
+def sync_bot_headings():
+    """sync_bot_heading for every bot -- after the simulation is rebuilt from
+    the UAVs' live GPS (new bots start at theta 0)."""
+    if state.s is None:
+        return
+    for i in range(min(len(state.s.swarm), len(state.vehicles))):
+        sync_bot_heading(i)
 
 
 def _resync_bot_position(i, force=False):
@@ -35,7 +82,10 @@ def _resync_bot_position(i, force=False):
     ):
         return
     now = time.time()
-    if not force and (now - state.last_gps_resync.get(i, 0)) < config.GPS_RESYNC_INTERVAL:
+    if (
+        not force
+        and (now - state.last_gps_resync.get(i, 0)) < config.GPS_RESYNC_INTERVAL
+    ):
         return
     try:
         lat = state.vehicles[i].location.global_relative_frame.lat
@@ -45,6 +95,7 @@ def _resync_bot_position(i, force=False):
         x, y = locatePosition.geoToCart(state.origin, config.END_DISTANCE, [lat, lon])
         state.s.swarm[i].x = x / 2
         state.s.swarm[i].y = y / 2
+        sync_bot_heading(i)  # and its heading, not only x/y
         state.robots[i] = (x / 2, y / 2)
         state.last_gps_resync[i] = now
     except Exception as e:
@@ -116,7 +167,9 @@ def live_gps_plot_points():
             lon = state.vehicles[i].location.global_relative_frame.lon
             if lat is None or lon is None:
                 continue
-            x, y = locatePosition.geoToCart(state.origin, config.END_DISTANCE, [lat, lon])
+            x, y = locatePosition.geoToCart(
+                state.origin, config.END_DISTANCE, [lat, lon]
+            )
             points[i] = (x / 2, y / 2)
         except Exception:
             pass
@@ -139,7 +192,9 @@ def print_sim_vs_real_latlon(indexes, label=""):
             continue
         try:
             sim_lat, sim_lon = locatePosition.cartToGeo(
-                state.origin, config.END_DISTANCE, [state.s.swarm[i].x * 2, state.s.swarm[i].y * 2]
+                state.origin,
+                config.END_DISTANCE,
+                [state.s.swarm[i].x * 2, state.s.swarm[i].y * 2],
             )
             real_lat = state.vehicles[i].location.global_relative_frame.lat
             real_lon = state.vehicles[i].location.global_relative_frame.lon

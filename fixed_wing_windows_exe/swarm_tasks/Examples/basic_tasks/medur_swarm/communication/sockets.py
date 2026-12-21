@@ -22,6 +22,7 @@ from medur_swarm import config, heights, state
 from medur_swarm.communication import lifecycle, reliable, replica
 from medur_swarm.uav import connection as uav_connection
 from medur_swarm.uav import link_monitor
+from medur_swarm.uav.telemetry import sync_bot_headings
 
 sock2 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 server_address2 = (
@@ -104,6 +105,7 @@ def _become_master():
             num_bots=len(state.vehicles),
             env_name=state.file_name,
         )
+        sync_bot_headings()  # bots start along their UAV's heading
         _role = "master"
         replica.prepare_after_promotion()  # report only: nothing is replayed
     except Exception as e:

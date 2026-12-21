@@ -35,7 +35,11 @@ from medur_swarm.uav.guidance import (
     signed_uav_lead,
     uav_reached_waypoint,
 )
-from medur_swarm.uav.telemetry import live_gps_plot_points, print_sim_vs_real_latlon
+from medur_swarm.uav.telemetry import (
+    live_gps_plot_points,
+    print_sim_vs_real_latlon,
+    sync_bot_headings,
+)
 from medur_swarm.tasks.runner import (
     assign_mission_tasks,
     keep_diverted_search_work,
@@ -281,6 +285,7 @@ def _run_split_movement(selected_uav_ids, plan_backup=None):
         state.s = sim.Simulation(
             state.uav_home_pos, num_bots=state.num_bots, env_name=state.file_name
         )
+        sync_bot_headings()  # bots start along their UAV's heading
         gui = viz.Gui(state.s)
 
     print("Group Splitting Started")

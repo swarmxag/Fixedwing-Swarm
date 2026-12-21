@@ -33,7 +33,7 @@ from medur_swarm.uav.guidance import (
 )
 from medur_swarm.uav import airborne, link_monitor
 from medur_swarm.uav.goto import send_goto
-from medur_swarm.uav.telemetry import live_gps_plot_points
+from medur_swarm.uav.telemetry import live_gps_plot_points, sync_bot_headings
 from medur_swarm.uav.management import remove_vehicle
 from medur_swarm.tasks.runner import (
     assign_mission_tasks,
@@ -229,6 +229,7 @@ def run_search_command(data):
         state.s = sim.Simulation(
             state.uav_home_pos, num_bots=state.num_bots, env_name=state.file_name
         )
+        sync_bot_headings()  # bots start along their UAV's heading
         gui = viz.Gui(state.s)
 
     print("Search Started")

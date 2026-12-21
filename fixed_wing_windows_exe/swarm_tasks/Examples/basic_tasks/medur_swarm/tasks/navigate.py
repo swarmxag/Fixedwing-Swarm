@@ -19,7 +19,11 @@ from medur_swarm.uav.guidance import (
     advance_bot_with_uav_pacing,
     pursuit_target_with_avoidance,
 )
-from medur_swarm.uav.telemetry import live_gps_plot_points, print_sim_vs_real_latlon
+from medur_swarm.uav.telemetry import (
+    live_gps_plot_points,
+    print_sim_vs_real_latlon,
+    sync_bot_headings,
+)
 from medur_swarm.communication.dispatch import check_for_new_command
 
 
@@ -76,6 +80,7 @@ def run_navigate_command(data):
     state.s = sim.Simulation(
         state.uav_home_pos, num_bots=len(state.pos_array), env_name=state.file_name
     )
+    sync_bot_headings()  # bots start along their UAV's heading
     gui = viz.Gui(state.s)
 
     state.index = "data"

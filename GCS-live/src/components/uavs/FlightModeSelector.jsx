@@ -13,6 +13,7 @@
  * broadcast / transport options are built in exactly one place.
  */
 
+import clsx from 'clsx';
 import PropTypes from 'prop-types';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -103,17 +104,55 @@ const useStyles = makeStyles((theme) => ({
     whiteSpace: 'nowrap',
   },
 
-  // The two groups sit side by side on one row: a second row would push the
-  // dense toolbar (and the map below it) down.
+  // The two groups sit side by side while there is room and wrap as whole
+  // groups when there is not, so that no mode is ever cut off.
   groups: {
+    alignItems: 'center',
     display: 'flex',
+    flexWrap: 'wrap',
     // Enough of a gap to read as two groups, small enough that the whole
     // control still reads as one control.
-    gap: theme.spacing(1),
+    gap: theme.spacing(0.75, 1),
+  },
+
+  // Keeps the actions passed as children on the row of the last group (the one
+  // with Auto) for as long as they fit there.
+  lastGroup: {
+    alignItems: 'center',
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: theme.spacing(0.75, 1.75),
+  },
+
+  lastGroupSmall: {
+    justifyContent: 'center',
   },
 
   group: {
     backgroundColor: theme.palette.action.hover,
+  },
+
+  // The compact variant lives in a sidebar narrower than a single group, so
+  // there the segments themselves wrap, as separate buttons.
+  groupSmall: {
+    backgroundColor: 'transparent',
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: 3,
+  },
+
+  segmentSmall: {
+    flex: '1 0 auto',
+
+    '&:not(:first-child)': {
+      borderLeftColor: theme.palette.divider,
+      borderRadius: theme.shape.borderRadius,
+      marginLeft: 0,
+    },
+
+    '&:not(:last-child)': {
+      borderRadius: theme.shape.borderRadius,
+    },
   },
 
   button: {
@@ -142,6 +181,7 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const FlightModeSelector = ({
+  children,
   disabled,
   mixed,
   onChange,
@@ -151,6 +191,7 @@ const FlightModeSelector = ({
 }) => {
   const classes = useStyles();
   const { t } = useTranslation();
+  const isSmall = size === 'small';
 
   const selected = segmentForReportedMode(value);
 
@@ -170,6 +211,45 @@ const FlightModeSelector = ({
       ? t('flightMode.other', { mode: value ?? t('flightMode.unknown') })
       : t('flightMode.heading');
 
+  const tooltip = disabled
+    ? t('UAVOpButtonGrp.selectFirst')
+    : t('flightMode.tooltip', { mode: value ?? t('flightMode.unknown') });
+
+  const renderGroup = (group) => (
+    <Tooltip key={group.id} content={tooltip}>
+      {/* Box so the tooltip still has an enabled anchor when disabled. */}
+      <Box>
+        <ToggleButtonGroup
+          exclusive
+          aria-label={t(group.labelKey)}
+          className={clsx(classes.group, isSmall && classes.groupSmall)}
+          classes={
+            isSmall ? { groupedHorizontal: classes.segmentSmall } : undefined
+          }
+          size={isSmall ? 'small' : 'medium'}
+          // Both groups are driven by the one reported mode, so at most one
+          // segment across the two is ever lit; the other group gets null.
+          value={
+            group.modes.some(({ id }) => id === selected) ? selected : null
+          }
+          onChange={handleChange}
+        >
+          {group.modes.map(({ id, labelKey }) => (
+            <ToggleButton
+              key={id}
+              aria-label={t(labelKey)}
+              className={clsx(classes.button, isSmall && classes.buttonSmall)}
+              disabled={disabled}
+              value={id}
+            >
+              {t(labelKey)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      </Box>
+    </Tooltip>
+  );
+
   return (
     <Box className={classes.root}>
       {showLabel && (
@@ -182,55 +262,22 @@ const FlightModeSelector = ({
           {caption}
         </Typography>
       )}
-      <Tooltip
-        content={
-          disabled
-            ? t('UAVOpButtonGrp.selectFirst')
-            : t('flightMode.tooltip', {
-                mode: value ?? t('flightMode.unknown'),
-              })
-        }
-      >
-        {/* Box so the tooltip still has an enabled anchor when disabled. */}
-        <Box className={classes.groups}>
-          {FLIGHT_MODE_GROUPS.map((group) => (
-            <ToggleButtonGroup
-              key={group.id}
-              exclusive
-              aria-label={t(group.labelKey)}
-              className={classes.group}
-              size={size === 'small' ? 'small' : 'medium'}
-              // Both groups are driven by the one reported mode, so at most one
-              // segment across the two is ever lit; the other group gets null.
-              value={
-                group.modes.some(({ id }) => id === selected) ? selected : null
-              }
-              onChange={handleChange}
-            >
-              {group.modes.map(({ id, labelKey }) => (
-                <ToggleButton
-                  key={id}
-                  aria-label={t(labelKey)}
-                  className={
-                    size === 'small'
-                      ? `${classes.button} ${classes.buttonSmall}`
-                      : classes.button
-                  }
-                  disabled={disabled}
-                  value={id}
-                >
-                  {t(labelKey)}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          ))}
+      <Box className={classes.groups}>
+        {FLIGHT_MODE_GROUPS.slice(0, -1).map((group) => renderGroup(group))}
+        <Box
+          className={clsx(classes.lastGroup, isSmall && classes.lastGroupSmall)}
+        >
+          {renderGroup(FLIGHT_MODE_GROUPS.at(-1))}
+          {children}
         </Box>
-      </Tooltip>
+      </Box>
     </Box>
   );
 };
 
 FlightModeSelector.propTypes = {
+  /** Extra actions to show next to the last mode group */
+  children: PropTypes.node,
   disabled: PropTypes.bool,
   mixed: PropTypes.bool,
   onChange: PropTypes.func,

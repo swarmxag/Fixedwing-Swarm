@@ -72,7 +72,13 @@ const useListStyles = makeStyles(
       backgroundColor: isThemeDark(theme)
         ? '#424242'
         : theme.palette.background.paper,
-      height: 48,
+      minHeight: 48,
+    },
+
+    // The main toolbar stays in the normal flow so that the app bar grows with
+    // it when its buttons wrap; the mapping toolbars are laid over its top row.
+    mainToolbar: {
+      position: 'relative',
     },
 
     toolbar: {
@@ -369,7 +375,7 @@ const UAVListPresentation = ({
       <AppBar color='default' position='static' className={classes.appBar}>
         <FadeAndSlide mountOnEnter unmountOnExit in={!editingMapping}>
           <UAVToolbar
-            className={classes.toolbar}
+            className={classes.mainToolbar}
             selectedUAVIds={selectedUAVIds}
           />
         </FadeAndSlide>

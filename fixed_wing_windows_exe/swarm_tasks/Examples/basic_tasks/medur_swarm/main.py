@@ -31,6 +31,7 @@ from medur_swarm.uav import distance_log
 from medur_swarm.uav import management as uav_management
 from medur_swarm.uav import airborne, topology
 from medur_swarm.uav.telemetry import (
+    sync_bot_headings,
     sync_idle_bots_with_telemetry,
     sync_swarm_with_telemetry,
 )
@@ -110,6 +111,7 @@ def _bring_up_simulation():
                 num_bots=len(state.pos_array),
                 env_name=state.file_name,
             )
+            sync_bot_headings()  # bots start along their UAV's heading
             runner.start_goal_task_thread()
             distance_log.start()
             break

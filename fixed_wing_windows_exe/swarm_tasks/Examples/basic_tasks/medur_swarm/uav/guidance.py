@@ -355,6 +355,138 @@ def smooth_bot_avoidance(i, b, goal):
     return vx, vy
 
 
+GRAVITY_MPS2 = 9.80665
+
+
+def _turn_speed_mps(i):
+    """UAV i's speed for the turn rate: airspeed (what sets a banked turn),
+    else groundspeed, floored at BOT_TURN_MIN_SPEED_MPS. None without
+    telemetry -- the caller then leaves the turn uncapped, as before."""
+    if not state.master_flag or i >= len(state.vehicles):
+        return None
+    vehicle = state.vehicles[i]
+    for name in ("airspeed", "groundspeed"):
+        try:
+            speed = float(getattr(vehicle, name))
+        except Exception:
+            continue
+        if math.isfinite(speed) and speed > 1.0:
+            return max(speed, config.BOT_TURN_MIN_SPEED_MPS)
+    return None
+
+
+def _wrap_angle(angle):
+    """angle folded into (-pi, pi]."""
+    return math.atan2(math.sin(angle), math.cos(angle))
+
+
+def bank_turn_radius_m(i):
+    """The tightest turn UAV i can physically fly, metres: V^2/(g*tan(bank))
+    at UAV_MAX_BANK_DEG. None without speed telemetry or a usable bank."""
+    bank = math.radians(config.UAV_MAX_BANK_DEG)
+    if not 0.0 < bank < math.pi / 2:
+        return None
+    speed = _turn_speed_mps(i)
+    if speed is None:
+        return None
+    return speed * speed / (GRAVITY_MPS2 * math.tan(bank))
+
+
+def bot_turn_radius_m(i):
+    """Radius, metres, of the arc bot i turns on: its UAV's own
+    |WP_LOITER_RAD| (read-only, live) -- the circle the aircraft turns and
+    orbits on -- never tighter than the bank radius. The bank radius alone
+    while the loiter radius is not known (or BOT_TURN_RADIUS_FROM_LOITER is
+    off). None (instant turn, as before) when BOT_TURN_LIMIT is off or there
+    is no speed telemetry."""
+    if not config.BOT_TURN_LIMIT:
+        return None
+    radius = bank_turn_radius_m(i)
+    if radius is None:
+        return None
+    source = f"bank {config.UAV_MAX_BANK_DEG:g} deg"
+    if config.BOT_TURN_RADIUS_FROM_LOITER:
+        loiter_radius = loiter.radius_m(i)
+        scale = config.BOT_TURN_LOITER_SCALE
+        if loiter_radius is not None and scale > 0 and loiter_radius * scale > radius:
+            radius = loiter_radius * scale
+            source = f"WP_LOITER_RAD {loiter_radius:g} m x {scale:g}"
+    if radius <= 0:
+        return None
+    _log_turn_radius(i, radius, source)
+    return radius
+
+
+# Per bot index: (radius, source) last printed by _log_turn_radius.
+_turn_radius_logged = {}
+
+
+def _log_turn_radius(i, radius, source):
+    """Print the bot's turn radius when its source changes or it moves by 5 m
+    or more -- not every tick (the bank radius follows the airspeed)."""
+    last = _turn_radius_logged.get(i)
+    if last is not None and last[1] == source and abs(last[0] - radius) < 5.0:
+        return
+    _turn_radius_logged[i] = (radius, source)
+    pos_array = getattr(state, "pos_array", None) or []
+    uav = pos_array[i] if i < len(pos_array) else i
+    print(
+        f"[bot-turn] UAV {uav}: bot turn radius {radius:.0f} m "
+        f"({radius / 2.0:.0f} plot units) from {source}"
+    )
+
+
+def _inside_turn_circle(b, point, side):
+    """True if `point` lies inside bot b's turn circle on `side` (+1 left /
+    counter-clockwise, -1 right). Needs b.turn_radius_sim."""
+    radius = getattr(b, "turn_radius_sim", None)
+    if not radius:
+        return False
+    centre_x = b.x - side * radius * math.sin(b.theta)
+    centre_y = b.y + side * radius * math.cos(b.theta)
+    return math.hypot(point[0] - centre_x, point[1] - centre_y) < radius
+
+
+def arc_limited_turn(i, b, goal, desired, step_sim):
+    """Signed heading change (radians) bot i makes this tick towards
+    `desired`, so that it flies a circular arc of radius bot_turn_radius_m(i)
+    -- the same wide turn its aircraft flies -- whatever its speed.
+
+    The cap is distance-based, not time-based: turning by step/R while moving
+    `step` is an arc of radius exactly R, so a leash-slowed bot (step x 0.15)
+    still draws the 300 m arc instead of a 13 m one.
+
+    `goal` inside the turn circle on the side the bot would turn to can't be
+    reached by turning now (it would orbit it for ever): the bot flies
+    straight until the goal falls onto that circle, then turns onto it.
+    Intermediate points like that already count as reached (bot_at_waypoint).
+
+    Stores the radius on the bot (b.turn_radius_sim, sim units) for
+    bot_at_waypoint. None -- the caller then turns instantly, as before --
+    when bot_turn_radius_m gives none.
+    """
+    radius_m = bot_turn_radius_m(i)
+    b.turn_radius_sim = None if radius_m is None else radius_m / 2.0  # half-scale
+    if radius_m is None:
+        return None
+    error = _wrap_angle(desired - b.theta)
+    side = 1.0 if error >= 0 else -1.0
+    if _inside_turn_circle(b, goal, side):
+        return 0.0
+    max_turn = max(step_sim, 0.0) / b.turn_radius_sim
+    return max(-max_turn, min(max_turn, error))
+
+
+def _arc_move(b, turn, speed, step_size):
+    """Move bot b one step along a circular arc turning by `turn`: heading
+    half-way through the turn for the step (the arc's chord), the full turn
+    after it. move() is given theta itself, so it adds no turn of its own."""
+    start = b.theta
+    b.theta = _wrap_angle(start + turn / 2.0)
+    b.move(b.theta, speed, step_size=step_size)
+    b.theta = _wrap_angle(start + turn)
+
+
 def _leash_factor(i, dis, signed_lead):
     """Multiplier on the bot's groundspeed step that keeps the bot
     config.UAV_BOT_GAP_M AHEAD of its real UAV -- the bot and the drone
@@ -461,7 +593,17 @@ def advance_bot_with_uav_pacing(i, b, goal, label="", leash=True):
     # step_size scales how far THIS tick's exec advances the bot along the
     # combined field built above -- the single point where pacing (now the
     # aircraft's own ground speed) turns into the bot's motion.
-    cmd.exec(b, step_size=step_size)
+    # The bot turns on its aircraft's loiter-radius arc (arc_limited_turn);
+    # not on the loiter ring (leash=False), where the bot only draws the
+    # overlay. step_sim is the distance this tick's move covers (leash in).
+    turn = None
+    if leash:
+        step_sim = min(cmd.speed, b.max_speed) * step_size
+        turn = arc_limited_turn(i, b, goal, cmd.dir, step_sim)
+    if turn is None:
+        cmd.exec(b, step_size=step_size)
+    else:
+        _arc_move(b, turn, cmd.speed, step_size)
     moved_m = 2.0 * math.hypot(b.x - before_x, b.y - before_y)
     # Only the AHEAD case is logged: printed every tick for every bot it
     # buried the received-command lines in the console.
@@ -536,6 +678,14 @@ def advance_bot_on_loiter_circle(i, b, center):
         groundspeed = config.GUIDED_CIRCLE_BOT_FALLBACK_SPEED_MS
     max_step_sim = config.GUIDED_CIRCLE_BOT_CATCHUP * groundspeed * dt / 2.0
 
+    if config.BOT_TURN_LIMIT:
+        bank_radius = bank_turn_radius_m(i)
+        if bank_radius is not None:
+            _fly_loiter_circle(
+                i, b, center, radius_sim, angle, groundspeed * dt / 2.0, bank_radius / 2.0
+            )
+            return True
+
     dx, dy = tx - b.x, ty - b.y
     dist = math.hypot(dx, dy)
     if dist < 1e-6 or max_step_sim <= 0:
@@ -543,6 +693,40 @@ def advance_bot_on_loiter_circle(i, b, center):
     cmd = Cmd([dx / dist, dy / dist])  # unit vector toward the UAV's spot
     cmd.exec(b, step_size=min(dist, max_step_sim) / min(cmd.speed, b.max_speed))
     return True
+
+
+def _fly_loiter_circle(i, b, center, radius_sim, uav_angle, uav_step_sim, bank_radius_sim):
+    """Fly bot b round the loiter circle like the aircraft does, no snapping.
+
+    Heading: the circle's tangent in the aircraft's own loiter direction
+    (loiter.direction: +1 clockwise, i.e. decreasing math angle here), bent
+    inwards/outwards by atan(2 * radial error / radius) so it closes onto the
+    circle. Turned on an arc no tighter than the bank radius -- ArduPlane
+    turns tighter than WP_LOITER_RAD while it captures its circle, and a bot
+    limited to the circle's own radius could never join it.
+
+    Speed: the UAV's own step times a factor that keeps the bot at its UAV's
+    angle on the circle: 1 when level, up to GUIDED_CIRCLE_BOT_CATCHUP when
+    behind, down to 0 (waits) when ahead -- it never moves backwards.
+    """
+    cx, cy = center
+    direction = loiter.direction(i) or 1
+    bot_angle = math.atan2(b.y - cy, b.x - cx)
+    radial_error = (math.hypot(b.x - cx, b.y - cy) - radius_sim) / radius_sim
+    desired = bot_angle - direction * (math.pi / 2.0 + math.atan(2.0 * radial_error))
+
+    # Bot's lead over its UAV along the orbit, metres (+ ahead, - behind).
+    lead_m = 2.0 * radius_sim * _wrap_angle(direction * (uav_angle - bot_angle))
+    factor = 1.0 - lead_m / config.LEASH_RAMP_M
+    factor = max(0.0, min(config.GUIDED_CIRCLE_BOT_CATCHUP, factor))
+    step_sim = factor * uav_step_sim
+    if step_sim <= 0.0:
+        return
+    error = _wrap_angle(desired - b.theta)
+    max_turn = step_sim / bank_radius_sim
+    turn = max(-max_turn, min(max_turn, error))
+    speed = b.max_speed
+    _arc_move(b, turn, speed, step_sim / speed)
 
 
 def waypoint_flyby_radius(i, goal, next_goal=None, is_final=False):
@@ -693,7 +877,14 @@ def bot_at_waypoint(b, goal, sim_radius, is_curve=False):
     "reaches" it, and parks on the next sample -- the index never advances.
     """
     radius = config.UAV_CURVE_POINT_SWITCH_RADIUS if is_curve else sim_radius
-    return abs(goal[0] - b.x) <= radius and abs(goal[1] - b.y) <= radius
+    if abs(goal[0] - b.x) <= radius and abs(goal[1] - b.y) <= radius:
+        return True
+    # A point inside either of the bot's turn circles (b.turn_radius_sim, set
+    # by arc_limited_turn) can't be flown to on the aircraft's turn radius
+    # without a loop: it counts as passed, so the bot takes the next point
+    # while still on its arc instead of orbiting this one. A point straight
+    # ahead or behind is outside both circles.
+    return _inside_turn_circle(b, goal, 1.0) or _inside_turn_circle(b, goal, -1.0)
 
 
 def uav_reached_waypoint(

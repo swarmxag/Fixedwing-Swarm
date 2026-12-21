@@ -11,6 +11,7 @@ from swarm_tasks.simulation import simulation as sim
 
 from medur_swarm import config, state
 from medur_swarm.communication.dispatch import apply_pending_topology_command
+from medur_swarm.uav.telemetry import sync_bot_headings
 from medur_swarm.uav.guidance import (
     _drive_vehicle_towards,
     advance_bot_with_uav_pacing,
@@ -63,6 +64,7 @@ def run_group_split_command(data):
             state.s = sim.Simulation(
                 state.uav_home_pos, num_bots=len(state.pos_array), env_name=state.file_name
             )
+            sync_bot_headings()  # bots start along their UAV's heading
         while 1:
             time.sleep(0.1)
             # A UAV added/removed meanwhile: group_split_flag_array and

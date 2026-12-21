@@ -22,6 +22,7 @@ from shapely.geometry import Polygon
 from swarm_tasks.simulation import simulation as sim
 
 from medur_swarm import config, state
+from medur_swarm.uav.telemetry import sync_bot_headings
 
 
 def apply_origin_update(data):
@@ -174,6 +175,7 @@ def refresh_origin_and_rebuild_sim(data):
     state.s = sim.Simulation(
         state.uav_home_pos, num_bots=len(state.pos_array), env_name=state.file_name
     )
+    sync_bot_headings()  # bots start along their UAV's heading
     print("Origin + obstacles refreshed:", state.origin, state.file_name)
 
 
