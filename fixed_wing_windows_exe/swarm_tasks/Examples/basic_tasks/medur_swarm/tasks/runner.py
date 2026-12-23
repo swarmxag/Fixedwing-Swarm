@@ -20,7 +20,7 @@ import locatePosition
 
 from medur_swarm import boundary, config, heights, state
 from medur_swarm.communication import lifecycle
-from medur_swarm.uav import link_monitor, loiter
+from medur_swarm.uav import link_monitor, loiter, mode_gate
 from medur_swarm.utils import generate_points, read_specific_line
 from medur_swarm.uav.guidance import (
     _drive_vehicle_towards,
@@ -1750,6 +1750,10 @@ def _goal_task_runner():
                         continue
                     if not link_monitor.ready(i):
                         continue  # link down: hold the bot and its task as they are
+                    if not mode_gate.ready(i):
+                        # Not in GUIDED: ArduPlane would reject every target.
+                        # The bot rides its aircraft until GUIDED comes back.
+                        continue
                     b = state.s.swarm[i]
                     task_type = task.get("type")
                     if task_type == "mission":

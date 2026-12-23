@@ -21,7 +21,7 @@ from swarm_tasks.simulation import simulation as sim
 from medur_swarm import config, heights, state
 from medur_swarm.communication import lifecycle, reliable, replica
 from medur_swarm.uav import connection as uav_connection
-from medur_swarm.uav import link_monitor
+from medur_swarm.uav import link_monitor, mode_gate
 from medur_swarm.uav.telemetry import sync_bot_headings
 
 sock2 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -197,6 +197,9 @@ def _status():
         "active_tasks": len(getattr(state, "active_goal_tasks", {})),
         "fence_ready": bool(state.fence_ready),
         "links": link_monitor.link_states(),  # {sys_id: "lost 14s"}; empty = all ok
+        # {sys_id: "AUTO 23s"} for a UAV whose task is held because it is not in
+        # GUIDED (uav/mode_gate.py); empty = nothing held.
+        "modes": mode_gate.held_states(),
         "loiter_radius": _loiter_radii(),  # {sys_id: signed metres or None}
     }
 

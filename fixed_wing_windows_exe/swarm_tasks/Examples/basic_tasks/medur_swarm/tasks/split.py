@@ -19,7 +19,7 @@ from swarm_tasks.simulation import visualizer as viz
 import swarm_tasks
 
 from medur_swarm import boundary, config, heights, state
-from medur_swarm.uav import airborne, link_monitor
+from medur_swarm.uav import airborne, link_monitor, mode_gate
 from medur_swarm.uav.goto import send_goto
 from medur_swarm.uav.management import remove_vehicle
 from medur_swarm.utils import (
@@ -392,6 +392,8 @@ def _run_split_movement(selected_uav_ids, plan_backup=None):
                 continue
             if not link_monitor.ready(i):
                 continue  # link down: hold the bot at its lane point
+            if not mode_gate.ready(i):
+                continue  # not in GUIDED: hold the lane, bot rides the aircraft
             # Self-healing: a UAV that has finished its own lane (or an area
             # it took over) takes the nearest leftover area of a lost/diverted
             # UAV straight away -- the first to finish gets the nearest one.

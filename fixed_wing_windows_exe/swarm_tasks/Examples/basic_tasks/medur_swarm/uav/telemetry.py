@@ -102,30 +102,95 @@ def _resync_bot_position(i, force=False):
         print("[position-sync] failed for vehicle", i, e)
 
 
+def reanchor(i, why=""):
+    """Move bot i onto its aircraft and drop everything derived from where
+    the bot used to be, so a mission continues from the real position.
+
+    The three dicts cleared here are all keyed on a bot position that no
+    longer exists:
+      * bot_step_last_time -- its dt would make the next groundspeed step
+        cover the whole hold at once (see guidance._groundspeed_step_size);
+      * uav_lookahead_points -- _drive_vehicle_towards falls back to this
+        target when it cannot build a new one, which would re-send a point
+        computed for the old position;
+      * goal_min_distance -- the closest-approach latch measured against the
+        old track.
+
+    Same ownership rule as _resync_bot_position: only call this from the
+    thread that owns bot i's position right now.
+    """
+    _resync_bot_position(i, force=True)  # position AND heading
+    state.bot_step_last_time.pop(i, None)
+    state.uav_lookahead_points.pop(i, None)
+    state.goal_min_distance.pop(i, None)
+    uav = state.pos_array[i] if i < len(state.pos_array) else i
+    print(
+        "[sync] UAV %s bot moved to the aircraft's position%s"
+        % (uav, " (%s)" % why if why else "")
+    )
+
+
+def bot_gap_m(i):
+    """Metres between bot i and its aircraft, or None when it cannot be
+    measured (no origin, no fix, no simulation yet)."""
+    if state.origin is None or state.s is None or i >= len(state.s.swarm):
+        return None
+    if i >= len(state.vehicles):
+        return None
+    gap = print_sim_vs_real_latlon_with_bot(state.s.swarm[i], i)
+    if gap is None or not isfinite(gap):
+        return None
+    return gap
+
+
 def sync_swarm_with_telemetry():
-    """Refresh idle bots' simulated (x, y) from their vehicle's live GPS.
+    """Put every bot back on its aircraft's live GPS when a command arrives.
 
     The potential-field collision avoidance in utils/robot.py only ever
     moves s.swarm[i].x/y by dead-reckoned steps (Bot.step()); it never reads
     real telemetry. Without this resync the simulated position drifts away
     from where the aircraft actually is, so collision checks stop reflecting
-    reality. Called once per dispatched command (mirrors copter_swarm.py).
+    reality. Called once per dispatched command (main.py) and once per
+    concurrently handled command (communication/dispatch.py).
 
-    Bots with an active_goal_tasks entry are owned by _goal_task_runner for
-    the duration of that task and are resynced there every cycle instead --
-    see _resync_bot_position's docstring for why writing to them here too
-    would race it.
+    Bots with an active_goal_tasks entry used to be skipped here, on the
+    grounds that _goal_task_runner owned them -- but that runner never
+    resynced them either, so a bot that drifted away from its aircraft (most
+    of all one given a task while its aircraft was not in GUIDED, where every
+    simple_goto is rejected and the bot walks off alone) was never corrected
+    by anything. The aircraft was then sent to a target built around a bot
+    hundreds of metres from it, and smooth_bot_avoidance -- which reads only
+    s.swarm -- was separating phantom positions. Both are fixed by bringing
+    the bots back to the truth whenever a command is given.
+
+    A bot still holding the healthy UAV_BOT_GAP_M lead is already in sync, and
+    snapping it back would throw away correct mission progress for a UAV this
+    command may not even select, so only a bot further than
+    config.COMMAND_RESYNC_TOLERANCE_M is moved (0 = move every bot).
+
+    Thread safety: the whole pass holds active_goal_tasks_lock, which
+    _goal_task_runner also holds across its entire drive tick -- that is what
+    makes writing to a bot the runner is driving safe here, and is why the
+    lock is held for the loop rather than just to read the task keys.
     """
-    if state.origin is None:
+    if state.origin is None or state.s is None:
         return
+    tolerance = float(getattr(config, "COMMAND_RESYNC_TOLERANCE_M", 0.0))
+    count = min(len(state.vehicles), len(state.s.swarm), len(state.robots))
     with state.active_goal_tasks_lock:
         busy = set(state.active_goal_tasks.keys())
-    count = min(len(state.vehicles), len(state.s.swarm), len(state.robots))
-    for i in range(count):
-        if i not in busy:
-            # Idle bots have no swarm-logic motion in progress to protect,
-            # so always take the freshest GPS fix when a new command starts.
-            _resync_bot_position(i, force=True)
+        for i in range(count):
+            if i not in busy:
+                # Idle bots have no swarm-logic motion in progress to protect,
+                # so always take the freshest GPS fix when a new command starts.
+                _resync_bot_position(i, force=True)
+                continue
+            if tolerance <= 0:
+                reanchor(i, "command")
+                continue
+            gap = bot_gap_m(i)
+            if gap is not None and gap > tolerance:
+                reanchor(i, "command, bot was %.0f m away" % gap)
 
 
 def sync_idle_bots_with_telemetry():

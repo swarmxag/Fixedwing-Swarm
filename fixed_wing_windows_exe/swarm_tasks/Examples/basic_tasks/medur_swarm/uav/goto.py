@@ -30,12 +30,56 @@ _lock = threading.Lock()
 # vehicle -> (monotonic time of the last send, altitude it carried). Weak, so
 # a reconnected UAV (new Vehicle object) starts fresh and nothing leaks.
 _last = weakref.WeakKeyDictionary()
+# vehicle -> monotonic time of the last "not in GUIDED" line. The callers are
+# per-tick loops, so without this one aircraft left in AUTO would print this
+# ~10 times a second.
+_warned = weakref.WeakKeyDictionary()
+NOT_GUIDED_WARN_INTERVAL_S = 10.0
+
+
+def _warn_not_guided(vehicle):
+    now = time.monotonic()
+    with _lock:
+        if now - _warned.get(vehicle, 0.0) < NOT_GUIDED_WARN_INTERVAL_S:
+            return
+        _warned[vehicle] = now
+    try:
+        mode = vehicle.mode.name
+    except Exception:
+        mode = "?"
+    print("[goto] aircraft is in %s, not GUIDED -- target not sent" % mode)
+
+
+def _in_guided(vehicle):
+    """False only when the aircraft's mode is known AND is not GUIDED.
+
+    ArduPlane answers a guided position request through
+    Mode::handle_guided_request, which only ModeGuided overrides -- in AUTO,
+    RTL, LOITER or a manual mode the request is refused and nothing is stored.
+    Sending it anyway achieved nothing and hid the real state of the flight:
+    the swarm kept computing targets for an aircraft that was ignoring them.
+    An unknown mode (no telemetry) is treated as sendable, exactly as before.
+    """
+    try:
+        name = vehicle.mode.name
+    except Exception:
+        return True
+    return name is None or name == "GUIDED"
 
 
 def send_goto(vehicle, location, force=False):
     """vehicle.simple_goto(location), at most once per vehicle every
     config.GOTO_MIN_INTERVAL_S unless `force` or the altitude changed.
-    Returns True when it was sent."""
+    Returns True when it was sent.
+
+    Nothing is sent while the aircraft is not in GUIDED: ArduPlane would
+    refuse it. The callers are all per-tick loops that simply call again, so a
+    skipped target is never lost -- see uav/mode_gate.py, which holds the bot
+    on its aircraft for exactly as long as this is refusing.
+    """
+    if not _in_guided(vehicle):
+        _warn_not_guided(vehicle)
+        return False
     alt = getattr(location, "alt", None)
     now = time.monotonic()
     with _lock:

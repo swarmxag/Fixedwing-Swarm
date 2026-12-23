@@ -517,6 +517,19 @@ def _leash_factor(i, dis, signed_lead):
     return max(config.LEASH_MIN_FACTOR, min(config.LEASH_MAX_FACTOR, factor))
 
 
+STALL_REPORT_INTERVAL_S = 10.0
+_last_stall_report = {}  # bot index -> monotonic time of its last [bot-stall]
+
+
+def _stall_due(i):
+    """True at most once every STALL_REPORT_INTERVAL_S per bot."""
+    now = time.monotonic()
+    if now - _last_stall_report.get(i, 0.0) < STALL_REPORT_INTERVAL_S:
+        return False
+    _last_stall_report[i] = now
+    return True
+
+
 def advance_bot_with_uav_pacing(i, b, goal, label="", leash=True):
     """Advance the virtual leader at full pace, with a bounded lead.
 
@@ -622,10 +635,12 @@ def advance_bot_with_uav_pacing(i, b, goal, label="", leash=True):
             f"moved={moved_m:.2f}m goal_dist={goal_distance_m:.2f}m "
             f"pos=({b.x:.2f},{b.y:.2f}) goal=({goal[0]:.2f},{goal[1]:.2f})"
         )
-    if moved_m < 1e-6:
+    if moved_m < 1e-6 and _stall_due(i):
         # A constant step cannot move a bot when the combined field has no
         # magnitude or Bot.step() rejects its proposed position as occupied.
-        # Log only the stalled case so a live search is not flooded.
+        # Log only the stalled case so a live search is not flooded -- and a
+        # bot that stays stalled reports every STALL_REPORT_INTERVAL_S, not on
+        # all ~10 ticks a second for as long as it is stuck.
         print(
             f"[bot-stall] bot={i} label={label} cmd_speed={cmd.speed:.3f} "
             f"step={step_size:.2f} pos=({before_x:.2f},{before_y:.2f}) "

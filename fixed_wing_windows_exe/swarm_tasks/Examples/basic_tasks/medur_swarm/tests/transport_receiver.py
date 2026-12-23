@@ -51,9 +51,16 @@ _mod(
     fetch_location=lambda: None,
 )
 _mod("medur_swarm.uav.link_monitor", link_states=lambda: {})
-_mod("medur_swarm.uav.telemetry", sync_bot_headings=lambda: None)
+# sockets.py's status snapshot reports held (non-GUIDED) UAVs too.
+_mod("medur_swarm.uav.mode_gate", held_states=lambda: {})
+_mod(
+    "medur_swarm.uav.telemetry",
+    sync_bot_headings=lambda: None,
+    sync_swarm_with_telemetry=lambda: None,
+)
 sys.modules["medur_swarm.uav"].connection = sys.modules["medur_swarm.uav.connection"]
 sys.modules["medur_swarm.uav"].link_monitor = sys.modules["medur_swarm.uav.link_monitor"]
+sys.modules["medur_swarm.uav"].mode_gate = sys.modules["medur_swarm.uav.mode_gate"]
 sys.modules["medur_swarm.uav"].telemetry = sys.modules["medur_swarm.uav.telemetry"]
 medur.state, medur.config = state, sys.modules["medur_swarm.config"]
 _mod("swarm_tasks")
@@ -69,9 +76,20 @@ sys.modules["swarm_tasks.simulation"].simulation = sys.modules[
 ]
 sys.modules["swarm_tasks"].simulation = sys.modules["swarm_tasks.simulation"]
 
-from medur_swarm.communication import sockets  # binds 12008/12002 like production
+# Anything the production modules print while importing (heights.py restores
+# the operator's saved heights and says so, console_log announces its file,
+# ...) must not land on stdout: the parent reads ONE line and expects it to be
+# READY, so a line in front of it makes the handshake fail -- and the failure
+# path then blocks forever on stderr.read() of a child that never exits.
+# stderr is read only after a failed handshake, so it is the safe place.
+_real_stdout = sys.stdout
+sys.stdout = sys.stderr
+try:
+    from medur_swarm.communication import sockets  # binds 12008/12002 like production
 
-sockets.start_listener_threads()
+    sockets.start_listener_threads()
+finally:
+    sys.stdout = _real_stdout
 out = sys.argv[1]
 busy = float(sys.argv[2]) if len(sys.argv) > 2 else 0.0  # simulate a slow mission loop
 print("READY", flush=True)

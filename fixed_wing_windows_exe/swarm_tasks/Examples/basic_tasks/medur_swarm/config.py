@@ -274,7 +274,62 @@ UAV_CURVE_LOOKAHEAD_M = 0.0
 # Print real UAV-to-bot separation for every moving command, once per bot
 # control tick, but only while the real UAV is AHEAD of its bot (signed lead
 # > 0); set False for a quiet console.
-BOT_SYNC_DEBUG = True
+#
+# Off by default: at ~10 ticks a second per bot this buried every line that
+# answers a post-flight question ([cmd], [connect], [link], [airborne],
+# [fence]) under thousands of per-tick lines. The same numbers are in the
+# periodic [trace] block below and, per 0.5 s, in uav*_distance_*.csv. Turn it
+# on to debug the pacing/leash itself.
+BOT_SYNC_DEBUG = False
+
+# --- Flight trace (uav/trace.py) -------------------------------------------
+#
+# Event-driven, so the console stays readable:
+#   [trace]        a snapshot after every command is applied: per UAV its
+#                  mode, armed state, altitude, commanded height, UAV-to-bot
+#                  distance and task, then the height map.
+#   [bot-distance] a UAV whose bot is over UAV_BOT_WARN_M away.
+#   [mode]         a UAV's flight mode changed (AUTO -> GUIDED).
+#   [proximity]    two aircraft within UAV_PROXIMITY_WARN_M, measured from live
+#                  GPS (never from the bots, which can drift away from their
+#                  aircraft), and one "clear" line when that pair opens up.
+# Read-only: nothing here can move a bot or an aircraft.
+TRACE_ENABLED = True
+# Also print the [trace] block every this many seconds. 0 = only on commands.
+TRACE_INTERVAL_S = 0.0
+# While any UAV has an active task, print one compact [gap] line every this
+# many seconds with the UAV-to-bot distance of each UAV that has one, so the
+# gap can be followed through a flight without the per-tick [bot-sync] flood.
+# Nothing prints while every bot is idle. 0 turns it off.
+BOT_GAP_LOG_INTERVAL_S = 10.0
+# --- Bot/aircraft synchronisation ------------------------------------------
+#
+# When a command arrives, a bot further than this from its aircraft is moved
+# onto it (uav/telemetry.py:sync_swarm_with_telemetry), so the command starts
+# from where the aircraft actually is and smooth_bot_avoidance -- which reads
+# only the simulated bots -- separates real positions again. A bot still
+# holding the healthy UAV_BOT_GAP_M lead is already in sync and is left alone,
+# which keeps mission progress for UAVs the command does not select.
+# 0 = move every bot on every command.
+COMMAND_RESYNC_TOLERANCE_M = 100.0
+
+# Hold a bot's task while its aircraft is not in GUIDED (uav/mode_gate.py).
+# ArduPlane refuses a guided target in any other mode, so the task would
+# otherwise drive the bot away from an aircraft that is ignoring it. False
+# restores the old behaviour: the task runs and every target is rejected.
+MODE_GATE_ENABLED = True
+
+# Metres between a UAV and its bot above which it is reported. A healthy follow
+# sits near UAV_BOT_GAP_M (50 m), so this flags a bot that has been left behind
+# or has drifted away. 0 disables it.
+UAV_BOT_WARN_M = 150.0
+# 0 disables the close-approach warning.
+UAV_PROXIMITY_WARN_M = 70.0
+# How often pairs are checked, and the least time between two warnings about
+# the SAME pair -- a pair that stays close warns at this interval, not on
+# every check.
+PROXIMITY_INTERVAL_S = 0.5
+PROXIMITY_WARN_INTERVAL_S = 5.0
 
 # CSV log of each listed UAV's distance to its bot and its look-ahead point
 # (read-only, see uav/distance_log.py). DISTANCE_LOG_UAV_IDS are UAV numbers in
@@ -286,6 +341,18 @@ DISTANCE_LOG_INTERVAL_S = 0.5
 DISTANCE_LOG_DIR = os.path.join(
     os.path.expanduser("~"), "Documents", "swarm_env", "distance_logs"
 )
+
+# File copy of everything the swarm prints (see console_log.py) -- the swarm's
+# equivalent of the server's skybrushd.log. One file per program start,
+# rotated at MAX_BYTES with BACKUPS kept, so a long flight can't fill the
+# disk: with BOT_SYNC_DEBUG on, five bots write roughly 5 KB/s (~18 MB/h).
+# False turns it off and leaves stdout/stderr untouched.
+CONSOLE_LOG_ENABLED = True
+CONSOLE_LOG_DIR = os.path.join(
+    os.path.expanduser("~"), "Documents", "swarm_env", "console_logs"
+)
+CONSOLE_LOG_MAX_BYTES = 20_000_000
+CONSOLE_LOG_BACKUPS = 5
 
 # Show the matplotlib reference plot window. False keeps every plot
 # computation (the figure is still built and updated off-screen) but never

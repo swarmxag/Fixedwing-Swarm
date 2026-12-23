@@ -158,7 +158,21 @@ def _set(seq, status, why=""):
         _history.append(rec)
         del _history[:-100]
     log(meta.payload, meta.sid, status, why)
+    if status in ("running", "completed"):
+        _trace_snapshot(meta.payload, status)
     _emit(meta, status, why)
+
+
+def _trace_snapshot(payload, status):
+    """The command has been applied: show the state it left (uav/trace.py).
+    Imported here, not at the top, so this module stays importable without the
+    telemetry stack; a fault in the trace must never fail the command."""
+    try:
+        from medur_swarm.uav import trace
+
+        trace.note_command(command_name(payload), status)
+    except Exception:
+        pass
 
 
 def _epoch():

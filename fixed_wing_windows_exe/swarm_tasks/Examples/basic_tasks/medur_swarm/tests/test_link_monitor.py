@@ -25,7 +25,12 @@ import stubs  # noqa: E402
 stubs.install()
 
 from medur_swarm import config, state  # noqa: E402
-from medur_swarm.uav import connection, link_monitor, management  # noqa: E402
+from medur_swarm.uav import (  # noqa: E402
+    connection,
+    link_monitor,
+    management,
+    telemetry,
+)
 
 rng = random.SystemRandom()
 GCS = 6
@@ -79,14 +84,18 @@ class LinkMonitor(unittest.TestCase):
         state.uav_lookahead_points.clear()
         state.goal_min_distance.clear()
         self.resynced = []
-        self.real_resync = link_monitor._resync_bot_position
-        link_monitor._resync_bot_position = lambda i, force=False: self.resynced.append((i, force))
+        # link_monitor.ready() realigns through telemetry.reanchor(), which
+        # also clears bot_step_last_time / uav_lookahead_points / goal_min_distance
+        # (asserted below). Stub the GPS write underneath it so reanchor itself
+        # still runs for real.
+        self.real_resync = telemetry._resync_bot_position
+        telemetry._resync_bot_position = lambda i, force=False: self.resynced.append((i, force))
         self.real_retry = config.LINK_RECONNECT_RETRY_S
         config.LINK_RECONNECT_RETRY_S = 0.01
         self.lost = rng.randrange(n)
 
     def tearDown(self):
-        link_monitor._resync_bot_position = self.real_resync
+        telemetry._resync_bot_position = self.real_resync
         config.LINK_RECONNECT_RETRY_S = self.real_retry
         state.pos_array, state.vehicles = [], []
 

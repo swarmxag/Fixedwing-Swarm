@@ -27,7 +27,18 @@ def install():
     for p in (EXE, BASIC):
         if p not in sys.path:
             sys.path.insert(0, p)
-    for name in ("dronekit", "netifaces", "wmi", "pymavlink", "pymavlink.mavutil"):
+    # simplekml is pulled in by the path-planning modules (bezier_curve.py,
+    # groupsplitauto.py, ...) that tasks/search.py, tasks/split.py and
+    # tasks/navigate.py import, so without it any test that touches a
+    # mission handler fails on the import alone.
+    for name in (
+        "dronekit",
+        "netifaces",
+        "wmi",
+        "pymavlink",
+        "pymavlink.mavutil",
+        "simplekml",
+    ):
         if name not in sys.modules:
             m = types.ModuleType(name)
             m.__getattr__ = lambda attr, _m=name: _Any()

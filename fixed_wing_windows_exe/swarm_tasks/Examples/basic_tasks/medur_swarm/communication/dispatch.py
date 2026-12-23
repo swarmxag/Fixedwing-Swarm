@@ -8,6 +8,7 @@ MissionPreempted."""
 from medur_swarm import state
 from medur_swarm.communication import lifecycle
 from medur_swarm.communication.sockets import pending_command
+from medur_swarm.uav.telemetry import sync_swarm_with_telemetry
 
 
 class MissionPreempted(Exception):
@@ -57,6 +58,18 @@ def check_for_new_command(started_seq):
         if concurrent_seq > state.handled_concurrent_command_seq:
             try:
                 with lifecycle.claiming(concurrent_seq):
+                    # Same contract as the main dispatch loop (main.py): a
+                    # command starts from where the aircraft actually are, not
+                    # from bots that have drifted away from them. This path
+                    # assigns tasks straight from the handlers below, so
+                    # without this a concurrently handled command re-anchored
+                    # nothing at all.
+                    #
+                    # Safe from both threads that can own a bot here: this one
+                    # is the foreground mission loop that called us, so it owns
+                    # its own bots, and sync_swarm_with_telemetry holds
+                    # active_goal_tasks_lock for the background runner's.
+                    sync_swarm_with_telemetry()
                     handled = (
                         handle_concurrent_goal_command(pending_command.data)
                         or handle_concurrent_autogoal_command(pending_command.data)

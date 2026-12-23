@@ -27,7 +27,7 @@ import time
 from pymavlink import mavutil
 
 from medur_swarm import config, state
-from medur_swarm.uav.telemetry import _resync_bot_position
+from medur_swarm.uav.telemetry import reanchor
 
 OK, STALE, LOST, DEAD = "ok", "stale", "lost", "dead"
 
@@ -102,15 +102,9 @@ def ready(i):
         return True
     if getattr(state.vehicles[i], "_swarm_pos", 0.0) <= since:
         return False  # still the position frozen at the outage; wait for a fresh one
-    _resync_bot_position(i, force=True)
-    state.bot_step_last_time.pop(i, None)
-    state.uav_lookahead_points.pop(i, None)
-    state.goal_min_distance.pop(i, None)
+    reanchor(i, "link restored")  # position, heading, and the state derived from both
     with _lock:
         _realign.pop(sys_id, None)
-    print(
-        "[link] UAV", sys_id, "bot moved to the aircraft's position; mission continues"
-    )
     return True
 
 

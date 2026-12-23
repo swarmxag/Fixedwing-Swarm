@@ -21,13 +21,13 @@ from swarm_tasks.simulation import visualizer as viz
 
 import swarm_tasks
 
-from medur_swarm import config, state
+from medur_swarm import config, console_log, state
 from medur_swarm.boundary import FenceViolation, NoAirborneUAV
 from medur_swarm.utils import read_origin
 from medur_swarm.communication import lifecycle, replica, sockets
 from medur_swarm.communication.dispatch import MissionPreempted
 from medur_swarm.uav import connection as uav_connection
-from medur_swarm.uav import distance_log
+from medur_swarm.uav import distance_log, trace
 from medur_swarm.uav import management as uav_management
 from medur_swarm.uav import airborne, topology
 from medur_swarm.uav.telemetry import (
@@ -114,9 +114,34 @@ def _bring_up_simulation():
             sync_bot_headings()  # bots start along their UAV's heading
             runner.start_goal_task_thread()
             distance_log.start()
+            trace.start()  # periodic [trace] block + [proximity] warnings
             break
         else:
             time.sleep(0.05)  # idle standby: don't spin a CPU core
+
+
+# How much of a received command's raw payload the `[msg]` line shows. The
+# parameters worth tracing a command back by (goal lat/lon, selected UAV ids,
+# radius) are at the front of it; a search/split payload then runs on for
+# kilobytes of JSON waypoints.
+COMMAND_LOG_MAX_CHARS = 300
+
+
+def _log_command(data):
+    """One line per command with its parameters, truncated.
+
+    Was `print("!!msg", data)` with the whole raw payload: a search or split
+    command carries kilobytes of JSON waypoints, which pushed every other line
+    of the dispatch out of the console scrollback (and, with the console log
+    on, filled the file). The command's name and what became of it are
+    reported separately by lifecycle.log's `[cmd]` lines; this is the
+    parameters -- goal lat/lon, selected UAV ids, radius -- which is what
+    tracing a command back needs.
+    """
+    text = repr(data)
+    if len(text) > COMMAND_LOG_MAX_CHARS:
+        text = "%s... (%d bytes)" % (text[:COMMAND_LOG_MAX_CHARS], len(data))
+    print("[msg]", text)
 
 
 def _dispatch_one(data):
@@ -127,12 +152,12 @@ def _dispatch_one(data):
     if topology.is_topology_command(data):
         # A UAV joining or leaving is not a new mission: change only that
         # UAV's membership (uav/topology.py), not every bot's mission state.
-        print("!!msg", data)
+        _log_command(data)
         uav_management.run_remove_command(data)
         uav_management.run_add_command(data)
         return True
     runner._reset_mission_state()
-    print("!!msg", data)
+    _log_command(data)
     if data == b"stop":
         runner.clear_all_active_tasks()
         return True
@@ -187,6 +212,9 @@ def _dispatch_one(data):
 
 
 def run():
+    # First: from here on every print() is also written to the console log,
+    # including this startup sequence's own output (see console_log.py).
+    console_log.start()
     viz.set_visible(config.SHOW_PLOT)
     _load_origin()
     sockets.start_listener_threads()

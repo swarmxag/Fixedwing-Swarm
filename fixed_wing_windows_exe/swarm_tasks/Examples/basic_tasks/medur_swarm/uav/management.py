@@ -7,7 +7,7 @@ import locatePosition
 from dronekit import connect, LocationGlobalRelative
 
 from medur_swarm import config, heights, state
-from medur_swarm.uav import airborne, link_monitor, topology
+from medur_swarm.uav import airborne, link_monitor, mode_gate, topology
 from medur_swarm.uav.connection import connection_string_for_sysid
 from medur_swarm.uav.goto import send_goto
 from medur_swarm.uav.own_link import vehicle_class_for
@@ -323,6 +323,9 @@ def remove_vehicle():
     # Heights are left as the operator gave them (they used to be switched out
     # of Same Altitude and raised 2 m each here -- heights nobody gave).
     heights.forget_held(index)
+    # Any non-GUIDED hold recorded for it belongs to that flight only; left
+    # behind it would keep showing in the GCS status forever.
+    mode_gate.forget(index)
     state.uav_home_pos = []
     for i, vehicle in enumerate(state.vehicles):
         lat = vehicle.location.global_relative_frame.lat
