@@ -4,13 +4,18 @@
  * to and read from the flight controllers through the server
  * (`X-PLAN-MISSION`, Xag-Server mission_plan.py).
  *
+ * "Same plan for all UAVs" also offers "Auto plan" (AutoPlanDialog.jsx): the
+ * server plans the selected UAVs together, and while that plan is active it
+ * replaces the common table (read-only) and is what Write sends, each UAV its
+ * own plan. "Separate plan per UAV" does not use it.
+ *
  * This writes / reads / checks missions, and "Go to item" sets the current
  * mission item (Mission Planner's "Set WP"). It never arms a UAV, changes
  * its mode or starts a mission.
  */
 
 import PropTypes from 'prop-types';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   Box,
@@ -20,14 +25,26 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControlLabel,
   MenuItem,
-  Radio,
-  RadioGroup,
   Select,
   TextField,
+  Tooltip,
   Typography,
 } from '@material-ui/core';
+import ToggleButton from '@material-ui/lab/ToggleButton';
+import ToggleButtonGroup from '@material-ui/lab/ToggleButtonGroup';
+import Add from '@material-ui/icons/Add';
+import Clear from '@material-ui/icons/Clear';
+import CloudDownload from '@material-ui/icons/CloudDownload';
+import CloudUpload from '@material-ui/icons/CloudUpload';
+import DeleteSweep from '@material-ui/icons/DeleteSweep';
+import FlightTakeoff from '@material-ui/icons/FlightTakeoff';
+import FolderOpen from '@material-ui/icons/FolderOpen';
+import Group from '@material-ui/icons/Group';
+import Person from '@material-ui/icons/Person';
+import SaveAlt from '@material-ui/icons/SaveAlt';
+import SkipNext from '@material-ui/icons/SkipNext';
+import Warning from '@material-ui/icons/Warning';
 
 import { getFeaturesInOrder } from '~/features/map-features/selectors';
 import {
@@ -35,15 +52,21 @@ import {
   NO_ALTITUDE,
   NO_POSITION,
   PARAM_LABELS,
+  TERRAIN_FLAG_TEXT,
   fenceProblems,
   fromWaypointsFile,
   legInfo,
+  lowAltItems,
+  planColor,
+  planUavIds,
   plansForUavs,
+  terrainFlags,
   toServerPlan,
   toWaypointsFile,
 } from '~/features/mission-plan/plan';
 import {
   addPlanItemBelow,
+  clearAutoPlan,
   forgetUavPlans,
   movePlanItem,
   removePlanItem,
@@ -58,15 +81,18 @@ import {
 import { showError } from '~/features/snackbar/actions';
 import { showNotification } from '~/features/snackbar/slice';
 import { MessageSemantics } from '~/features/snackbar/types';
+import { getUnsafeTerrain } from '~/features/terrain-safety/selectors';
 import { getSelectedUAVIds, getUAVIdList } from '~/features/uavs/selectors';
 import messageHub from '~/message-hub';
 
 import {
+  ActionButton,
   ClickMapSwitch,
   NumberInput,
   RowActions,
   SectionTitle,
   Toolbar,
+  ToolbarDivider,
   cell,
   headCell,
   muted,
@@ -76,6 +102,8 @@ import {
   saveTextFile,
   tableStyle,
 } from './common';
+import AutoPlanDialog, { AutoPlanTable } from './AutoPlanDialog';
+import UavPlanList from './UavPlanList';
 
 const REASONS = {
   no_such_uav: 'UAV not connected',
@@ -93,6 +121,23 @@ const FRAMES = [
 ];
 
 const EMPTY = [];
+
+/** Terrain warning colours (same as the red / yellow areas on the map). */
+const TERRAIN_TINT = { red: 'rgba(255, 23, 68, 0.16)', yellow: 'rgba(255, 214, 0, 0.16)' };
+const TERRAIN_ICON = { red: '#ff1744', yellow: '#ffc400' };
+
+/** "items 3, 4" / "item 3" */
+const itemList = (numbers) => `item${numbers.length === 1 ? '' : 's'} ${numbers.join(', ')}`;
+
+/** Low-altitude warning colours (amber, apart from the red / yellow terrain). */
+const LOW_ALT_TINT = 'rgba(255, 145, 0, 0.18)';
+const LOW_ALT_COLOR = '#ff9100';
+
+/** Numbers (1-based) of the items with this terrain flag. */
+const flagged = (flags, flag) => flags.flatMap((f, i) => (f === flag ? [i + 1] : []));
+
+const scopeButton = { textTransform: 'none', padding: '4px 14px', fontSize: 13 };
+const icon = (Icon) => <Icon fontSize='small' />;
 
 /**
  * When this panel was loaded, i.e. roughly when the GCS started.
@@ -141,25 +186,71 @@ const AutoPlanEditor = () => {
   const [confirm, setConfirm] = useState(null); // { plans, fenceNote }
   const [busy, setBusy] = useState(false);
   const [gotoConfirm, setGotoConfirm] = useState(null); // { seq, command, uavIds }
+  const [autoDialog, setAutoDialog] = useState(false);
 
   const { scope, settings, editUavId, selectedIndex } = plan;
-  const items = scope === 'common' ? plan.common : plan.byUav[editUavId] ?? EMPTY;
+  // 'common' scope only: the auto planner's per-UAV plans replace the common
+  // table (which is kept, unchanged) until "Clear auto plan".
+  const autoPlan = scope === 'common' ? plan.autoPlan ?? null : null;
+  const items = autoPlan
+    ? EMPTY
+    : scope === 'common'
+      ? plan.common
+      : plan.byUav[editUavId] ?? EMPTY;
   const { rows, total } = useMemo(() => legInfo(items), [items]);
-  const editable = scope === 'common' || editUavId !== null;
+  // Warning only: items inside the red / yellow unsafe terrain areas
+  const unsafeTerrain = useSelector(getUnsafeTerrain);
+  const flags = useMemo(() => terrainFlags(items, unsafeTerrain), [items, unsafeTerrain]);
+  const redItems = flagged(flags, 'red');
+  const yellowItems = flagged(flags, 'yellow');
+  // Mission Planner "Alt Warn", as a warning only
+  const altWarn = settings.altWarn ?? 0;
+  const lowAlt = useMemo(() => lowAltItems(items, altWarn), [items, altWarn]);
+
+  // Per-UAV plans are shown only for UAVs in the UAV slice: when the UAV being
+  // edited is removed from it, stop editing its plan (the plan stays stored).
+  useEffect(() => {
+    if (scope === 'individual' && editUavId !== null && !allUavIds.includes(editUavId)) {
+      dispatch(setEditUav(null));
+    }
+  }, [scope, editUavId, allUavIds, dispatch]);
+  const editable = scope === 'common' ? !autoPlan : editUavId !== null;
   const paramLabels = selectedIndex !== null && items[selectedIndex] ? PARAM_LABELS[items[selectedIndex].command] : null;
 
   // Who gets the plan: common -> the selected UAVs, else every UAV;
-  // individual -> every UAV that has a plan.
+  // individual -> every connected UAV that has a plan.
   const targets = useMemo(() => {
+    // Auto plan: the UAVs it was made for, those still connected
+    if (autoPlan) {
+      return planUavIds(autoPlan.uavIds.filter((id) => allUavIds.includes(id)));
+    }
+
     if (scope === 'common') {
       const ids = selectedUavIds?.length ? selectedUavIds : allUavIds;
       return [...ids].sort();
     }
 
+    // Connected UAVs only, like the list: a stored plan of a UAV that is not
+    // connected is neither shown nor written.
     return Object.keys(plan.byUav)
-      .filter((id) => plan.byUav[id]?.length)
+      .filter((id) => plan.byUav[id]?.length && allUavIds.includes(id))
       .sort();
-  }, [scope, selectedUavIds, allUavIds, plan.byUav]);
+  }, [scope, selectedUavIds, allUavIds, plan.byUav, autoPlan]);
+
+  // Auto plan: the UAVs to plan for are the map selection, never "all"
+  const autoCandidates = useMemo(() => planUavIds(selectedUavIds ?? EMPTY), [selectedUavIds]);
+  // What changed since the auto plan was generated (shown in the write dialog)
+  const autoChanges = useMemo(() => {
+    if (!autoPlan) {
+      return null;
+    }
+
+    const planned = planUavIds(autoPlan.uavIds);
+    const gone = planned.filter((id) => !allUavIds.includes(id));
+    const selectionChanged =
+      planned.length !== autoCandidates.length || planned.some((id, i) => id !== autoCandidates[i]);
+    return { gone, selectionChanged };
+  }, [autoPlan, allUavIds, autoCandidates]);
 
   // Per-UAV plans that were last changed before this session started: they
   // come from the persisted state, not from anything done today.
@@ -171,6 +262,12 @@ const AutoPlanEditor = () => {
     return targets.filter((id) => (plan.updatedAt?.[id] ?? 0) < SESSION_STARTED_AT);
   }, [scope, targets, plan.updatedAt]);
   const isStale = (id) => staleTargets.includes(id);
+  const editColor = useMemo(
+    () => (editUavId === null ? null : planColor(editUavId, planUavIds(allUavIds))),
+    [editUavId, allUavIds]
+  );
+  // The UAV "Read from UAV" reads (see readFromUav)
+  const readUavId = scope === 'individual' ? editUavId : targets[0] ?? null;
 
   // "Read all": only CONNECTED UAVs. A UAV that has a plan in the panel but
   // is not connected has nothing to read, and asking would only produce a
@@ -418,6 +515,21 @@ const AutoPlanEditor = () => {
         );
       }
 
+      // Written anyway: the terrain check is a warning, not a gate
+      for (const id of ok) {
+        const warnings = results[id]?.terrain_warnings ?? [];
+        if (warnings.length > 0) {
+          dispatch(
+            showNotification({
+              message:
+                `UAV ${id} terrain warning: ${warnings.slice(0, 3).join('; ')}` +
+                (warnings.length > 3 ? ` (+${warnings.length - 3} more)` : ''),
+              semantics: MessageSemantics.WARNING,
+            })
+          );
+        }
+      }
+
       for (const id of failed) {
         const r = results[id] ?? {};
         const detail = Array.isArray(r.detail) ? r.detail.slice(0, 3).join('; ') : r.detail;
@@ -475,35 +587,69 @@ const AutoPlanEditor = () => {
   return (
     <Box>
       <Toolbar style={{ marginTop: 4 }}>
-        <RadioGroup row value={scope} onChange={(e) => dispatch(setScope(e.target.value))}>
-          <FormControlLabel value='common' control={<Radio size='small' color='primary' />} label='Common plan' />
-          <FormControlLabel value='individual' control={<Radio size='small' color='primary' />} label='Plan per UAV' />
-        </RadioGroup>
-        {scope === 'individual' && (
-          <Select
-            displayEmpty
-            value={editUavId ?? ''}
-            style={{ fontSize: 13, minWidth: 120 }}
-            onChange={(e) => dispatch(setEditUav(e.target.value || null))}
-          >
-            <MenuItem value=''>
-              <em>Choose UAV</em>
-            </MenuItem>
-            {[...new Set([...allUavIds, ...Object.keys(plan.byUav)])].sort().map((id) => (
-              <MenuItem key={id} value={id}>
-                UAV {id}
-                {plan.byUav[id]?.length ? ` (${plan.byUav[id].length} items)` : ''}
-              </MenuItem>
-            ))}
-          </Select>
+        <ToggleButtonGroup
+          exclusive
+          size='small'
+          value={scope}
+          aria-label='Plan type'
+          // Clicking the lit button gives null: keep the current choice
+          onChange={(_event, value) => value && dispatch(setScope(value))}
+        >
+          <ToggleButton value='common' style={scopeButton} title='Every UAV flies the same plan, each one a height step higher'>
+            <Group fontSize='small' style={{ marginRight: 6 }} />
+            Same plan for all UAVs
+          </ToggleButton>
+          <ToggleButton value='individual' style={scopeButton} title='Each UAV gets a plan of its own'>
+            <Person fontSize='small' style={{ marginRight: 6 }} />
+            Separate plan per UAV
+          </ToggleButton>
+        </ToggleButtonGroup>
+        {scope === 'common' && (
+          <>
+            <ToolbarDivider />
+            <ActionButton
+              tip={
+                autoCandidates.length === 0
+                  ? 'Select UAVs on the map'
+                  : `Plan UAV ${autoCandidates.join(', ')} together: VTOL takeoff where each is parked → waypoint ahead → loiter on its own ring, with a launch order. Reads position, heading and wind from the UAVs; sends nothing to them.`
+              }
+              disabled={busy || autoCandidates.length === 0}
+              startIcon={icon(FlightTakeoff)}
+              onClick={() => setAutoDialog(true)}
+            >
+              {autoPlan ? 'Auto plan again' : 'Auto plan'}
+            </ActionButton>
+            {autoPlan && (
+              <ActionButton
+                tip='Drop the auto plan and bring back the common plan table (unchanged)'
+                disabled={busy}
+                startIcon={icon(Clear)}
+                onClick={() => dispatch(clearAutoPlan())}
+              >
+                Clear auto plan
+              </ActionButton>
+            )}
+          </>
         )}
       </Toolbar>
+
+      <AutoPlanDialog open={autoDialog} uavIds={autoCandidates} onClose={() => setAutoDialog(false)} />
+
+      {scope === 'individual' && <UavPlanList staleIds={staleTargets} />}
 
       <SectionTitle>New items</SectionTitle>
       <Toolbar style={{ alignItems: 'flex-end', gap: 12 }}>
         <Setting label='WP radius (m)' value={settings.wpRadius} onChange={setSetting('wpRadius')} />
         <Setting label='Loiter radius (m)' value={settings.loiterRadius} onChange={setSetting('loiterRadius')} width={124} />
         <Setting label='Altitude (m)' value={settings.defaultAlt} onChange={setSetting('defaultAlt')} />
+        <Tooltip
+          arrow
+          title='Like Mission Planner’s “Alt Warn”: waypoints and loiters below this altitude are flagged (takeoff, land and RTL are not checked). A warning only — the plan can still be written. 0 = off.'
+        >
+          <span>
+            <Setting label='Low alt warn (m)' value={altWarn} width={124} onChange={setSetting('altWarn')} />
+          </span>
+        </Tooltip>
         <TextField
           select
           label='Frame'
@@ -522,25 +668,93 @@ const AutoPlanEditor = () => {
         )}
       </Toolbar>
 
-      <SectionTitle>Plan</SectionTitle>
-      <Toolbar
-        right={
-          <span style={muted}>
-            {items.length} items · {(total / 1000).toFixed(2)} km
+      <SectionTitle>
+        {scope === 'individual' && editUavId !== null ? (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: '50%',
+                background: editColor,
+                border: '1px solid rgba(0, 0, 0, 0.6)',
+              }}
+            />
+            {`Plan of UAV ${editUavId}`}
           </span>
-        }
-      >
-        <ClickMapSwitch disabled={!editable} />
-        <Button size='small' variant='outlined' disabled={!editable} onClick={() => dispatch(addPlanItemBelow(selectedIndex))}>
-          Add below
-        </Button>
-        <RowActions
-          index={editable ? selectedIndex : null}
-          count={items.length}
-          onMove={(by) => dispatch(movePlanItem({ index: selectedIndex, by }))}
-          onDelete={() => dispatch(removePlanItem(selectedIndex))}
-        />
-      </Toolbar>
+        ) : autoPlan ? (
+          `Auto plan · UAV ${planUavIds(autoPlan.uavIds).join(', ')}`
+        ) : (
+          'Plan'
+        )}
+      </SectionTitle>
+      {autoPlan && <AutoPlanTable autoPlan={autoPlan} connectedIds={allUavIds} />}
+      {!autoPlan && (
+        <Toolbar
+          right={
+            <span style={muted}>
+              {items.length} items · {(total / 1000).toFixed(2)} km
+            </span>
+          }
+        >
+          <ClickMapSwitch disabled={!editable} />
+          <ActionButton
+            tip='Insert a waypoint below the selected row (or at the end)'
+            disabled={!editable}
+            startIcon={icon(Add)}
+            onClick={() => dispatch(addPlanItemBelow(selectedIndex))}
+          >
+            Add row
+          </ActionButton>
+          <RowActions
+            index={editable ? selectedIndex : null}
+            count={items.length}
+            onMove={(by) => dispatch(movePlanItem({ index: selectedIndex, by }))}
+            onDelete={() => dispatch(removePlanItem(selectedIndex))}
+          />
+        </Toolbar>
+      )}
+
+      {editable && (redItems.length > 0 || yellowItems.length > 0) && (
+        <Box
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 6,
+            marginTop: 6,
+            padding: '4px 8px',
+            borderRadius: 4,
+            background: redItems.length > 0 ? TERRAIN_TINT.red : TERRAIN_TINT.yellow,
+          }}
+        >
+          <Warning fontSize='small' style={{ color: TERRAIN_ICON[redItems.length > 0 ? 'red' : 'yellow'] }} />
+          <Typography variant='body2' style={{ fontSize: 12 }}>
+            {redItems.length > 0 && `${itemList(redItems)} inside a red terrain area (terrain above the safety altitude). `}
+            {yellowItems.length > 0 && `${itemList(yellowItems)} inside a yellow terrain area (within the safety margin). `}
+            Warning only — the plan can still be written.
+          </Typography>
+        </Box>
+      )}
+
+      {editable && lowAlt.length > 0 && (
+        <Box
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 6,
+            marginTop: 6,
+            padding: '4px 8px',
+            borderRadius: 4,
+            background: LOW_ALT_TINT,
+          }}
+        >
+          <Warning fontSize='small' style={{ color: LOW_ALT_COLOR }} />
+          <Typography variant='body2' style={{ fontSize: 12 }}>
+            {`Low alt on ${lowAlt.map((n) => `WP#${n}`).join(', ')}: below the ${altWarn} m warning. `}
+            Warning only — the plan can still be written.
+          </Typography>
+        </Box>
+      )}
 
       {editable ? (
         <Box style={{ overflowX: 'auto', marginTop: 4 }}>
@@ -572,10 +786,23 @@ const AutoPlanEditor = () => {
                 return (
                   <tr
                     key={item.id}
-                    style={{ background: rowBackground({ selected: index === selectedIndex }) }}
+                    style={{
+                      background:
+                        rowBackground({ selected: index === selectedIndex }) ??
+                        (flags[index] ? TERRAIN_TINT[flags[index]] : undefined),
+                    }}
                     onClick={() => dispatch(selectPlanItem(index))}
                   >
-                    <td style={cell}>{index + 1}</td>
+                    <td style={cell}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                        {index + 1}
+                        {flags[index] && (
+                          <Tooltip arrow title={TERRAIN_FLAG_TEXT[flags[index]]}>
+                            <Warning style={{ fontSize: 15, color: TERRAIN_ICON[flags[index]] }} />
+                          </Tooltip>
+                        )}
+                      </span>
+                    </td>
                     <td style={cell}>
                       <Select
                         value={item.command}
@@ -606,7 +833,10 @@ const AutoPlanEditor = () => {
                     <td style={cell}>
                       <NumberInput width={88} emptyValue={0} value={item.lon} disabled={noPos} onChange={(v) => update(index, { lon: v })} />
                     </td>
-                    <td style={cell}>
+                    <td
+                      style={lowAlt.includes(index + 1) ? { ...cell, background: LOW_ALT_TINT, boxShadow: `inset 0 -2px ${LOW_ALT_COLOR}` } : cell}
+                      title={lowAlt.includes(index + 1) ? `Below the ${altWarn} m low-altitude warning` : undefined}
+                    >
                       <NumberInput width={46} emptyValue={0} value={item.alt} disabled={NO_ALTITUDE.has(item.command)} onChange={(v) => update(index, { alt: v })} />
                     </td>
                     <td style={cell}>
@@ -637,89 +867,120 @@ const AutoPlanEditor = () => {
             </Typography>
           )}
         </Box>
-      ) : (
+      ) : autoPlan ? null : (
         <Typography variant='body2' style={{ margin: 8, opacity: 0.8 }}>
-          Choose the UAV whose plan you want to edit.
+          Pick a UAV in the list above (Plan / Edit) to work on its mission.
         </Typography>
       )}
 
-      <SectionTitle>File · UAV</SectionTitle>
+      <SectionTitle>File</SectionTitle>
       <Toolbar>
-        <Button size='small' variant='outlined' disabled={!editable || items.length === 0} onClick={saveFile}>
+        <ActionButton
+          tip='Save this plan as a Mission Planner .waypoints file'
+          disabled={!editable || items.length === 0}
+          startIcon={icon(SaveAlt)}
+          onClick={saveFile}
+        >
           Save file
-        </Button>
-        <Button size='small' variant='outlined' disabled={!editable} onClick={() => fileInput.current?.click()}>
+        </ActionButton>
+        <ActionButton
+          tip='Load a Mission Planner .waypoints file into this plan (replaces it)'
+          disabled={!editable}
+          startIcon={icon(FolderOpen)}
+          onClick={() => fileInput.current?.click()}
+        >
           Load file
-        </Button>
+        </ActionButton>
         <input ref={fileInput} hidden type='file' accept='.waypoints,.txt' onChange={loadFile} />
-        <Button size='small' variant='outlined' disabled={!editable || items.length === 0} onClick={clearPlan}>
-          Clear
-        </Button>
-        <Box style={{ width: 1, alignSelf: 'stretch', background: 'rgba(128, 128, 128, 0.35)', margin: '0 4px' }} />
-        <Button size='small' variant='outlined' disabled={!editable || busy} onClick={readFromUav}>
-          Read from UAV
-        </Button>
+        <ToolbarDivider />
+        <ActionButton
+          tip='Remove every row of this plan'
+          disabled={!editable || items.length === 0}
+          startIcon={icon(DeleteSweep)}
+          onClick={clearPlan}
+        >
+          Clear plan
+        </ActionButton>
+      </Toolbar>
+
+      <SectionTitle>Flight controller</SectionTitle>
+      <Toolbar>
+        <ActionButton
+          tip={
+            readUavId
+              ? `Replace this plan with the mission stored on UAV ${readUavId}`
+              : 'Choose a UAV first'
+          }
+          disabled={!editable || busy || !readUavId}
+          startIcon={icon(CloudDownload)}
+          onClick={readFromUav}
+        >
+          {readUavId ? `Read from UAV ${readUavId}` : 'Read from UAV'}
+        </ActionButton>
         {scope === 'individual' && readAllIds.length > 1 && (
-          <Button
-            size='small'
-            variant='outlined'
+          <ActionButton
+            tip='Read the mission off every connected UAV into its own plan. The UAVs are read one at a time, so this can take a while.'
             disabled={busy}
-            title='Read the mission off every connected UAV into its own plan. The UAVs are read one at a time, so this can take a while.'
+            startIcon={icon(CloudDownload)}
             onClick={readAllFromUavs}
           >
-            {`Read all ${readAllIds.length} plans`}
-          </Button>
+            {`Read all (${readAllIds.length})`}
+          </ActionButton>
         )}
+        <ToolbarDivider />
         {scope === 'individual' && editUavId !== null && (
-          <Button
-            size='small'
-            variant='outlined'
+          <ActionButton
+            tip={`Write only the plan shown above, to UAV ${editUavId}`}
             color='primary'
             disabled={busy || items.length === 0}
-            title={`Write only the plan shown above, to UAV ${editUavId}.`}
+            startIcon={icon(CloudUpload)}
             onClick={() => prepareWrite([editUavId])}
           >
-            {`Write UAV ${editUavId} only`}
-          </Button>
+            {`Write UAV ${editUavId}`}
+          </ActionButton>
         )}
-        <Button
-          size='small'
+        <ActionButton
+          tip={
+            targets.length === 0
+              ? scope === 'individual'
+                ? 'No UAV has a plan yet'
+                : 'No UAV connected'
+              : autoPlan
+                ? `Write each UAV its own auto plan (UAV ${targets.join(', ')}). You confirm before anything is sent.`
+                : scope === 'individual'
+                ? `Write every per-UAV plan at once (UAV ${targets.join(', ')}). Each UAV gets its own plan. You confirm before anything is sent.`
+                : `Write this plan to UAV ${targets.join(', ')}. You confirm before anything is sent.`
+          }
           variant='contained'
           color='primary'
           disabled={busy || targets.length === 0}
-          title={
-            scope === 'individual'
-              ? 'Write every per-UAV plan at once. Each UAV gets its own plan, not the one shown above.'
-              : 'Write this plan to every target UAV.'
-          }
+          startIcon={icon(CloudUpload)}
           onClick={() => prepareWrite()}
         >
           {busy
             ? 'Working…'
-            : scope === 'individual'
-              ? `Write ${targets.length} plan${targets.length === 1 ? '' : 's'} (${targets.join(', ') || '—'})`
-              : `Write to UAV${targets.length === 1 ? '' : 's'} (${targets.join(', ') || '—'})`}
-        </Button>
-        <Button
-          size='small'
-          variant='outlined'
+            : autoPlan
+              ? `Write auto plan (${targets.length})`
+              : scope === 'individual'
+              ? `Write all plans (${targets.length})`
+              : `Write to ${targets.length} UAV${targets.length === 1 ? '' : 's'}`}
+        </ActionButton>
+        <ToolbarDivider />
+        <ActionButton
+          tip={
+            gotoItem
+              ? 'Make the selected row the current mission item on the UAV (Mission Planner "Set WP"). In AUTO the UAV flies to it now.'
+              : 'Select a row first'
+          }
           disabled={busy || !gotoItem || gotoTargets.length === 0}
-          title='Make the selected row the current mission item on the UAV (Mission Planner "Set WP"). In AUTO the UAV flies to it now.'
+          startIcon={icon(SkipNext)}
           onClick={() =>
             setGotoConfirm({ seq: selectedIndex + 1, command: gotoItem.command, uavIds: [...gotoTargets] })
           }
         >
           {gotoItem ? `Go to item ${selectedIndex + 1}` : 'Go to item'}
-        </Button>
+        </ActionButton>
       </Toolbar>
-
-      {scope === 'individual' && targets.length > 0 && (
-        <Typography variant='caption' component='p' style={{ margin: '0 8px 8px', opacity: 0.8 }}>
-          Each UAV gets its own plan — the table above shows only the one being edited.
-          {staleTargets.length > 0 &&
-            ` UAV ${staleTargets.join(', ')} ${staleTargets.length === 1 ? 'has a plan' : 'have plans'} from an earlier session.`}
-        </Typography>
-      )}
 
       <Dialog open={Boolean(gotoConfirm)} onClose={() => setGotoConfirm(null)}>
         <DialogTitle>Go to item {gotoConfirm?.seq}?</DialogTitle>
@@ -747,14 +1008,33 @@ const AutoPlanEditor = () => {
         </DialogTitle>
         <DialogContent>
           <Typography gutterBottom>
-            {scope === 'individual'
-              ? 'Each UAV below is written its own plan. This replaces the mission stored on it. Nothing is started; each UAV is checked against the terrain, written and read back.'
-              : 'This replaces the mission stored on these UAVs. Nothing is started; each UAV is checked against the terrain, written and read back.'}
+            {scope === 'individual' || autoPlan
+              ? 'Each UAV below is written its own plan. This replaces the mission stored on it. Nothing is started; each UAV is written and read back. Terrain is not a gate: what the terrain check finds is shown as a warning after writing.'
+              : 'This replaces the mission stored on these UAVs. Nothing is started; each UAV is written and read back. Terrain is not a gate: what the terrain check finds is shown as a warning after writing.'}
           </Typography>
+
+          {autoPlan && (
+            <Typography gutterBottom variant='body2'>
+              {`Auto plan: launch in this order — UAV ${(autoPlan.summary?.launch_order ?? []).join(' → ')} — after the delays shown in the panel. The separation is planned for that order.`}
+            </Typography>
+          )}
+          {autoChanges?.selectionChanged && (
+            <Typography gutterBottom variant='body2' style={{ color: LOW_ALT_COLOR }}>
+              {`The map selection changed since this auto plan was made (it was made for UAV ${planUavIds(autoPlan.uavIds).join(', ')}). Only those UAVs are written; generate again to plan the current selection.`}
+            </Typography>
+          )}
+          {autoChanges?.gone.length > 0 && (
+            <Typography gutterBottom variant='body2' color='error'>
+              {`UAV ${autoChanges.gone.join(', ')} is no longer connected and is not written. The other UAVs' separation was planned with it in the air — generate again if it will not fly.`}
+            </Typography>
+          )}
 
           {confirm &&
             Object.entries(confirm.plans).map(([id, p]) => {
               const alts = p.filter((i) => !NO_ALTITUDE.has(i.command)).map((i) => i.alt);
+              const inTerrain = terrainFlags(p, unsafeTerrain).filter(Boolean).length;
+              // Written plan, height step included
+              const low = lowAltItems(p, altWarn);
               const checked = confirm.included.includes(id);
               return (
                 <Box key={id} style={{ display: 'flex', alignItems: 'center' }}>
@@ -778,6 +1058,16 @@ const AutoPlanEditor = () => {
                     {isStale(id) && (
                       <Typography component='span' variant='body2' color='error'>
                         {' — from an earlier session'}
+                      </Typography>
+                    )}
+                    {inTerrain > 0 && (
+                      <Typography component='span' variant='body2' style={{ color: TERRAIN_ICON.red }}>
+                        {` — ${inTerrain} item${inTerrain === 1 ? '' : 's'} in a terrain area`}
+                      </Typography>
+                    )}
+                    {low.length > 0 && (
+                      <Typography component='span' variant='body2' style={{ color: LOW_ALT_COLOR }}>
+                        {` — low alt on ${low.map((n) => `WP#${n}`).join(', ')} (below ${altWarn} m)`}
                       </Typography>
                     )}
                   </Typography>

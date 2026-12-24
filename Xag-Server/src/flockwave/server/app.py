@@ -3016,15 +3016,19 @@ async def handle_plan_mission(
     """Plan Mission panel: write / read / terrain-check the mission stored on
     the flight controller. Never arms, changes mode or starts a mission.
 
-    action "upload": {"plans": {uav_id: [item, ...]}} -> per UAV: terrain
-        check, upload, read back and compare. A UAV that fails a check is not
-        written at all.
+    action "upload": {"plans": {uav_id: [item, ...]}} -> per UAV: upload,
+        read back and compare. The terrain check does NOT stop the write: its
+        findings come back as `terrain_warnings` next to the result, and the
+        operator decides what to change (the plan was usually made against
+        the unsafe terrain areas shown on the map).
     action "read":   {"uav_id": id} -> the UAV's current mission, or
         {"uav_ids": [...]} -> {uav_id: {"ok", "plan" | "reason"}}, read one
         UAV at a time so several downloads never share the link at once.
     action "check":  {"plans": {...}} -> terrain problems only.
     action "set_current": {"uav_ids": [...], "seq": n, "command": name} ->
         Mission Planner's "Set WP" on each UAV (no mode change).
+    action "autoplan": {"uav_ids": [...], "settings": {...}} -> generated
+        3-item plans for those UAVs (auto_planner.py); nothing is written.
     """
     from . import mission_plan
 
@@ -3040,12 +3044,24 @@ async def handle_plan_mission(
             return {"ok": False, "reason": "no_such_uav"}
         try:
             mission_plan.build_items(plan)  # validate before touching anything
-            problems = await mission_plan.check_terrain(uav, plan)
-            if problems:
-                return {"ok": False, "reason": "terrain", "detail": problems}
             if not write:
+                # "check": the terrain findings are the answer
+                problems = await mission_plan.check_terrain(uav, plan)
+                if problems:
+                    return {"ok": False, "reason": "terrain", "detail": problems}
                 return {"ok": True}
-            return await mission_plan.upload_and_verify(uav, plan)
+            # "upload": terrain is a warning, never a gate. A check that
+            # cannot run (no SRTM tile, download failure) must not stop the
+            # write either; it is reported as a warning instead.
+            try:
+                warnings = await mission_plan.check_terrain(uav, plan) or []
+            except Exception as e:
+                log.warning(f"[plan mission] UAV {uav_id}: terrain check failed: {e!r}")
+                warnings = [f"terrain check not done: {e}"]
+            result = await mission_plan.upload_and_verify(uav, plan)
+            if warnings:
+                result = {**result, "terrain_warnings": warnings}
+            return result
         except mission_plan.PlanError as e:
             return {"ok": False, "reason": "invalid", "detail": str(e)}
         except Exception as e:  # timeouts, refusals: report, never crash the hub
@@ -3109,6 +3125,37 @@ async def handle_plan_mission(
                 log.warning(f"[plan mission] set current on UAV {uav_id}: {e!r}")
                 results[uav_id] = {"ok": False, "reason": "error", "detail": str(e)}
         response.body["result"] = results
+    elif action == "autoplan":
+        # Auto planner ("Same plan for all UAVs"): {"uav_ids": [...],
+        # "settings": {...}} -> {"ok", "plans", "summary", "warnings"} or
+        # {"ok": False, "reasons"}. Reads position, heading and wind only;
+        # nothing is sent to any vehicle (the GCS writes the plans through
+        # the normal "upload" action once the operator confirms).
+        from . import auto_planner
+        import trio
+
+        snapshots, missing = [], []
+        for uav_id in body.get("uav_ids") or []:
+            uav = app.find_uav_by_id(uav_id)
+            if uav is None:
+                missing.append(str(uav_id))
+            else:
+                snapshots.append(auto_planner.snapshot_uav(uav_id, uav))
+        if missing:
+            result = {
+                "ok": False,
+                "reasons": [f"UAV {', '.join(missing)} not connected"],
+                "warnings": [],
+            }
+        else:
+            try:
+                result = await trio.to_thread.run_sync(
+                    auto_planner.plan_selected, snapshots, body.get("settings") or {}
+                )
+            except Exception as e:  # never crash the hub
+                log.warning(f"[plan mission] auto planner: {e!r}")
+                result = {"ok": False, "reasons": [f"planner error: {e}"], "warnings": []}
+        response.body["result"] = result
     else:
         response.body["error"] = f"unknown action {action!r}"
     return response

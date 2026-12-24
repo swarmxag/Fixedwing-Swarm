@@ -6,6 +6,14 @@
  * click-to-add interaction. Shows the Auto plan or the Guided plan, whichever
  * the panel is set to. Only the plan's own markers react; the rest of the map
  * (UAVs, drawn features, map tools) is unaffected.
+ *
+ * Auto plan, one plan per UAV: the other UAVs' plans are drawn too, dashed and
+ * in each UAV's colour, so the plan being edited can be kept clear of them.
+ * Those are for reference only: they cannot be dragged or selected here.
+ *
+ * A marker of the plan being edited that lies inside an unsafe terrain area
+ * (the red / yellow areas from the server) is drawn in that area's colour with
+ * a halo: a warning only, the plan can still be written.
  */
 
 import React, { useEffect, useMemo } from 'react';
@@ -24,7 +32,7 @@ import {
 } from '~/features/guided-plan/slice';
 import { getSelectedTool } from '~/features/map/tools';
 import { hasStepPosition, parseCenters } from '~/features/guided-plan/steps';
-import { hasPosition } from '~/features/mission-plan/plan';
+import { hasPosition, planColor, planUavIds, terrainFlags } from '~/features/mission-plan/plan';
 import {
   LOITER_RADIUS_COMMANDS,
   addPlanItemAt,
@@ -32,6 +40,8 @@ import {
   setAddOnMap,
   updatePlanItem,
 } from '~/features/mission-plan/slice';
+import { getUnsafeTerrain } from '~/features/terrain-safety/selectors';
+import { getUAVIdList } from '~/features/uavs/selectors';
 import { Tool } from '~/views/map/tools';
 import { loiterCircleRing } from '~/features/swarm/loiter-preview';
 import {
@@ -79,7 +89,94 @@ const markerStyle = (color, label, selected) => {
   return markerStyleCache.get(key);
 };
 
+/** Marker of an item inside an unsafe terrain area: area colour plus a halo. */
+const TERRAIN_COLORS = {
+  red: { fill: '#ff1744', halo: 'rgba(255, 23, 68, 0.3)' },
+  yellow: { fill: '#ffd600', halo: 'rgba(255, 214, 0, 0.3)' },
+};
+const terrainMarkerStyleCache = new Map();
+const terrainMarkerStyle = (flag, label, selected) => {
+  const key = `${flag}|${label}|${selected}`;
+  if (!terrainMarkerStyleCache.has(key)) {
+    const colors = TERRAIN_COLORS[flag];
+    terrainMarkerStyleCache.set(key, [
+      new Style({
+        image: new Circle({ radius: 16, fill: fill(colors.halo), stroke: stroke(colors.fill, 2, [4, 3]) }),
+        zIndex: selected ? 2 : 1,
+      }),
+      new Style({
+        image: new Circle({
+          radius: selected ? 11 : 9,
+          fill: fill(colors.fill),
+          stroke: stroke(selected ? 'white' : 'black', selected ? 3 : 2),
+        }),
+        text: new Text({ text: label, font: '700 11px sans-serif', fill: fill('black') }),
+        zIndex: selected ? 2 : 1,
+      }),
+    ]);
+  }
+
+  return terrainMarkerStyleCache.get(key);
+};
+
 const pathStyle = new Style({ stroke: stroke('rgba(255, 255, 0, 0.9)', 2) });
+
+/** Path of the plan being edited, per-UAV view: solid, in the UAV's colour. */
+const activePathStyleCache = new Map();
+const activePathStyle = (color) => {
+  if (!activePathStyleCache.has(color)) {
+    activePathStyleCache.set(color, [
+      new Style({ stroke: stroke('rgba(0, 0, 0, 0.6)', 5) }),
+      new Style({ stroke: stroke(color, 3) }),
+    ]);
+  }
+
+  return activePathStyleCache.get(color);
+};
+
+/** Another UAV's plan (reference only): dashed path, small dots, name tag. */
+const otherStyleCache = new Map();
+const otherStyles = (color) => {
+  if (!otherStyleCache.has(color)) {
+    otherStyleCache.set(color, {
+      path: [
+        new Style({ stroke: stroke('rgba(0, 0, 0, 0.45)', 4) }),
+        new Style({ stroke: stroke(color, 2, [10, 6]) }),
+      ],
+      ring: new Style({ stroke: stroke(color, 1.5, [4, 6]) }),
+      point: new Style({
+        image: new Circle({ radius: 4, fill: fill(color), stroke: stroke('rgba(0,0,0,0.8)', 1) }),
+      }),
+    });
+  }
+
+  return otherStyleCache.get(color);
+};
+
+const nameTagCache = new Map();
+const nameTagStyle = (color, text) => {
+  const key = `${color}|${text}`;
+  if (!nameTagCache.has(key)) {
+    nameTagCache.set(
+      key,
+      new Style({
+        image: new Circle({ radius: 5, fill: fill(color), stroke: stroke('rgba(0,0,0,0.8)', 1.5) }),
+        text: new Text({
+          text,
+          font: '700 11px sans-serif',
+          offsetY: -15,
+          padding: [1, 4, 1, 4],
+          fill: fill('black'),
+          backgroundFill: fill(color),
+          backgroundStroke: stroke('rgba(0,0,0,0.7)', 1),
+        }),
+      })
+    );
+  }
+
+  return nameTagCache.get(key);
+};
+
 const ringStyleCache = new Map();
 const ringStyle = (color) => {
   if (!ringStyleCache.has(color)) {
@@ -118,7 +215,7 @@ const squareRing = (lat, lon, side) => {
  * What to draw, independent of the plan kind:
  * [{ key, lat, lon, color, label, selected, onPath, ring, square }]
  */
-const autoMarks = (items, selectedIndex) =>
+const autoMarks = (items, selectedIndex, flags = []) =>
   items.flatMap((item, index) =>
     hasPosition(item)
       ? [{
@@ -133,6 +230,7 @@ const autoMarks = (items, selectedIndex) =>
           onPath: true,
           ring: LOITER_RADIUS_COMMANDS.has(item.command) && Math.abs(item.p3) > 0 ? Math.abs(item.p3) : 0,
           square: 0,
+          terrain: flags[index] ?? null,
         }]
       : []
   );
@@ -169,26 +267,120 @@ const guidedMarks = (steps, selectedIndex) =>
     }));
   });
 
+/**
+ * Items of the Auto plan being edited. Per-UAV scope: only while that UAV is
+ * in the UAV slice; a removed UAV's plan is not drawn.
+ */
+const selectEditedItems = (state) => {
+  const { scope, common, byUav, editUavId, autoPlan } = state.missionPlan;
+  if (scope === 'common') {
+    // An active auto plan is drawn read-only (useOtherPlans), in place of
+    // the common plan, and nothing of it can be dragged.
+    return autoPlan ? EMPTY : common;
+  }
+
+  return getUAVIdList(state).includes(editUavId) ? byUav[editUavId] ?? EMPTY : EMPTY;
+};
+
 const usePlanMarks = () => {
   const guided = useSelector((state) => state.missionPlan.missionType === 'guided');
-  const items = useSelector((state) => {
-    const { scope, common, byUav, editUavId } = state.missionPlan;
-    return scope === 'common' ? common : byUav[editUavId] ?? EMPTY;
-  });
+  const items = useSelector(selectEditedItems);
   const autoSelected = useSelector((state) => state.missionPlan.selectedIndex);
   const steps = useSelector((state) => state.guidedPlan?.steps ?? EMPTY);
   const guidedSelected = useSelector((state) => state.guidedPlan?.selectedIndex ?? null);
+  const unsafeTerrain = useSelector(getUnsafeTerrain);
 
   return useMemo(
-    () => (guided ? guidedMarks(steps, guidedSelected) : autoMarks(items, autoSelected)),
-    [guided, items, autoSelected, steps, guidedSelected]
+    () =>
+      guided
+        ? guidedMarks(steps, guidedSelected)
+        : autoMarks(items, autoSelected, terrainFlags(items, unsafeTerrain)),
+    [guided, items, autoSelected, steps, guidedSelected, unsafeTerrain]
   );
+};
+
+/**
+ * Per-UAV Auto plans to draw besides the one being edited: [{ uavId, color,
+ * items }], plus the colour of the edited plan (null outside that view).
+ */
+const useOtherPlans = () => {
+  const missionPlan = useSelector((state) => state.missionPlan);
+  const uavIds = useSelector(getUAVIdList);
+  const { missionType, scope, byUav, editUavId, autoPlan } = missionPlan;
+  const hidden = missionPlan.hiddenPlans ?? EMPTY;
+
+  return useMemo(() => {
+    // 'common' scope with an auto plan: every generated plan, read-only, in
+    // its UAV's colour
+    if (missionType !== 'guided' && scope === 'common' && autoPlan) {
+      const ids = planUavIds(autoPlan.uavIds);
+      const others = ids
+        .filter((id) => autoPlan.byUav[id]?.length)
+        .map((id) => ({ uavId: id, color: planColor(id, ids), items: autoPlan.byUav[id] }));
+      return { others, activeColor: null };
+    }
+
+    if (missionType === 'guided' || scope !== 'individual') {
+      return { others: EMPTY, activeColor: null };
+    }
+
+    const ids = planUavIds(uavIds);
+    const others = ids
+      .filter((id) => id !== editUavId && !hidden.includes(id) && byUav[id]?.length)
+      .map((id) => ({ uavId: id, color: planColor(id, ids), items: byUav[id] }));
+    return { others, activeColor: ids.includes(editUavId) ? planColor(editUavId, ids) : null };
+  }, [missionType, scope, byUav, editUavId, hidden, uavIds, autoPlan]);
+};
+
+/** Read-only features of the other UAVs' plans (none of them draggable). */
+const otherPlanFeatures = (others) => {
+  const out = [];
+  for (const { uavId, color, items } of others) {
+    const styles = otherStyles(color);
+    const positioned = items.filter(hasPosition);
+    const path = positioned.map((item) => mapViewCoordinateFromLonLat([item.lon, item.lat]));
+    if (path.length > 1) {
+      out.push(
+        <Feature key={`plan.other.${uavId}.path`} id={`plan-other:${uavId}:path`} style={styles.path}>
+          <geom.LineString coordinates={path} />
+        </Feature>
+      );
+    }
+
+    for (const [k, item] of positioned.entries()) {
+      const radius = LOITER_RADIUS_COMMANDS.has(item.command) ? Math.abs(item.p3) : 0;
+      if (radius > 0) {
+        out.push(
+          <Feature key={`plan.other.${uavId}.ring.${item.id}`} id={`plan-other:${uavId}:ring:${item.id}`} style={styles.ring}>
+            <geom.LineString
+              coordinates={loiterCircleRing(item.lat, item.lon, radius).map((p) => mapViewCoordinateFromLonLat(p))}
+            />
+          </Feature>
+        );
+      }
+
+      out.push(
+        <Feature
+          key={`plan.other.${uavId}.pt.${item.id}`}
+          id={`plan-other:${uavId}:pt:${item.id}`}
+          style={k === 0 ? nameTagStyle(color, `UAV ${uavId}`) : styles.point}
+        >
+          <geom.Point coordinates={path[k]} />
+        </Feature>
+      );
+    }
+  }
+
+  return out;
 };
 
 export const MissionPlanLayer = () => {
   const marks = usePlanMarks();
+  const { others, activeColor } = useOtherPlans();
 
   const features = useMemo(() => {
+    // The other UAVs' plans first, so the plan being edited is drawn on top.
+    const background = otherPlanFeatures(others);
     const out = [];
     const path = [];
     for (const mark of marks) {
@@ -225,7 +417,11 @@ export const MissionPlanLayer = () => {
         <Feature
           key={`plan.marker.${mark.key}`}
           id={`${MARKER_ID}${mark.rowId}|${mark.centre}`}
-          style={markerStyle(mark.color, mark.label, mark.selected)}
+          style={
+            mark.terrain
+              ? terrainMarkerStyle(mark.terrain, mark.label, mark.selected)
+              : markerStyle(mark.color, mark.label, mark.selected)
+          }
         >
           <geom.Point coordinates={at} />
         </Feature>
@@ -234,14 +430,14 @@ export const MissionPlanLayer = () => {
 
     if (path.length > 1) {
       out.unshift(
-        <Feature key='plan.path' id='plan-path' style={pathStyle}>
+        <Feature key='plan.path' id='plan-path' style={activeColor ? activePathStyle(activeColor) : pathStyle}>
           <geom.LineString coordinates={path} />
         </Feature>
       );
     }
 
-    return out;
-  }, [marks]);
+    return [...background, ...out];
+  }, [marks, others, activeColor]);
 
   if (features.length === 0) {
     return null;
@@ -347,10 +543,7 @@ export const MissionPlanAddInteraction = () => {
   }, [active, tool, dispatch]);
 
   const steps = useSelector((state) => state.guidedPlan?.steps ?? EMPTY);
-  const items = useSelector((state) => {
-    const { scope, common, byUav, editUavId } = state.missionPlan;
-    return scope === 'common' ? common : byUav[editUavId] ?? EMPTY;
-  });
+  const items = useSelector(selectEditedItems);
 
   // Only with the normal select tool: drawing tools keep every click.
   if (tool !== Tool.SELECT) {

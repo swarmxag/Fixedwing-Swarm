@@ -16,7 +16,7 @@ from swarm_tasks.tasks import area_coverage as cvg
 
 from medur_swarm import config, heights, state
 from medur_swarm.utils import generate_points
-from medur_swarm.uav import airborne, loiter
+from medur_swarm.uav import airborne, loiter, mode_gate
 from medur_swarm.uav.goto import send_goto
 from medur_swarm.uav.guidance import (
     _drive_vehicle_towards,
@@ -85,6 +85,8 @@ def run_guided_circle_command(data):
                 for i, b in enumerate(state.s.swarm):
                     if not topology.is_member(i, member_ids):
                         continue
+                    if not mode_gate.ready(i):
+                        continue  # not in GUIDED: bot rides the aircraft
                     current_position = [b.x, b.y]
                     goal = multiple_goals[ind[i]]
                     advance_bot_with_uav_pacing(
@@ -189,6 +191,8 @@ def run_loiter_point_command(data):
                 for i, b in enumerate(state.s.swarm):
                     if not topology.is_member(i, member_ids):
                         continue
+                    if not mode_gate.ready(i):
+                        continue  # not in GUIDED: bot rides the aircraft
                     current_position = [b.x, b.y]
                     goal = multiple_goals[ind[i]]
                     if state.circle_formation_table[i] == 0:

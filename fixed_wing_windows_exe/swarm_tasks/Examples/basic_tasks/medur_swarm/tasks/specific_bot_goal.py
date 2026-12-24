@@ -10,7 +10,7 @@ import locatePosition
 
 from medur_swarm import config, state
 from medur_swarm.communication.dispatch import apply_pending_topology_command
-from medur_swarm.uav import topology
+from medur_swarm.uav import mode_gate, topology
 from medur_swarm.uav.guidance import (
     _drive_vehicle_towards,
     advance_bot_with_uav_pacing,
@@ -62,6 +62,12 @@ def run_specific_bot_goal_command(data):
                 for i, b in enumerate(state.s.swarm):
                     current_position = [b.x, b.y]
                     if specific_bot_goal_flag_array[i]:
+                        # Only the UAV this command drives. Before the reach
+                        # check, so a bot riding a non-GUIDED aircraft never
+                        # counts as arrived.
+                        if not mode_gate.ready(i):
+                            continue  # not in GUIDED: bot rides the aircraft
+                        current_position = [b.x, b.y]
                         dx = abs(goal_pos[i][0] - current_position[0])
                         dy = abs(goal_pos[i][1] - current_position[1])
                         if dx <= 10 and dy <= 10:

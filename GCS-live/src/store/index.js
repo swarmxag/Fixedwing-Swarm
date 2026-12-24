@@ -120,11 +120,12 @@ const persistConfig = {
     createBlacklistFilter('preflight', ['checked']),
 
     // Plans and toolbar defaults survive a restart; "click on the map adds a
-    // waypoint" must never come back on by itself (inbound filter too).
+    // waypoint" must never come back on by itself (inbound filter too). The
+    // auto plan is not kept either: it was made for where the UAVs were parked.
     createBlacklistFilter(
       'missionPlan',
-      ['addOnMap', 'selectedIndex'],
-      ['addOnMap', 'selectedIndex']
+      ['addOnMap', 'selectedIndex', 'autoPlan'],
+      ['addOnMap', 'selectedIndex', 'autoPlan']
     ),
     createBlacklistFilter('guidedPlan', ['selectedIndex'], ['selectedIndex']),
     // Guided plans come back, but their TAKEOFF heights must be entered each

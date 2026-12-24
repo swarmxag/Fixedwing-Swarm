@@ -153,7 +153,7 @@ GROUNDSPEED_PACING = True
 LEASH_PACING = True
 # Gap the leash holds between the bot and its UAV, metres. About 20 m of it is
 # used up by a 1 s telemetry delay, so 75 flies as roughly 55 m.
-UAV_BOT_GAP_M = 50.0
+UAV_BOT_GAP_M = 40.0
 # Waypoint distance ahead of the BOT, metres. None -> each UAV's live
 # WP_LOITER_RAD + UAV_LOOKAHEAD_RADIUS_MARGIN_M. A target only just outside the
 # loiter circle makes ArduPlane fly alongside it, so keep the margin generous.
@@ -172,7 +172,7 @@ LEASH_MAX_FACTOR = 1.5
 # False -> the old disp_field behaviour.
 BOT_SMOOTH_AVOIDANCE = True
 # Sim units (half-scale): 50 -> avoidance starts 100 m apart.
-BOT_AVOID_RADIUS = 50.0
+BOT_AVOID_RADIUS = 75.0
 # Push straight away at contact; the goal pull is ~15 for comparison.
 BOT_AVOID_GAIN = 20.0
 # Sideways slide at contact -- what actually gets the bots past each other.
@@ -318,6 +318,30 @@ COMMAND_RESYNC_TOLERANCE_M = 100.0
 # otherwise drive the bot away from an aircraft that is ignoring it. False
 # restores the old behaviour: the task runs and every target is rejected.
 MODE_GATE_ENABLED = True
+
+# Gap watchdog (uav/mode_gate.py:ready, so every command loop that drives a
+# bot): while its aircraft is in GUIDED, a bot further than this from it is
+# moved back onto it (telemetry.reanchor -- position, heading and the state
+# derived from both). Healthy flight keeps the gap at about 5-65 m, so this
+# only catches real divergence: after RTL/AUTO -> GUIDED, a bot that ran off
+# on the loiter ring, a telemetry hiccup. The aircraft is not commanded by
+# the resync itself; its next guided target is simply built from the
+# aircraft's own position (see the notes in uav/mode_gate.py). 0 disables it.
+BOT_RESYNC_GAP_M = 100.0
+# At most one watchdog resync per UAV in this many seconds, so a bot that
+# drifts off again (on the ring, while the aircraft is still turning back
+# onto its circle) is pulled back every few seconds, not on every tick.
+BOT_RESYNC_INTERVAL_S = 2.0
+# How often the gap is measured per UAV, in seconds (a lat/lon conversion
+# and a distance each time; the loops tick ~10 times a second).
+BOT_RESYNC_CHECK_S = 1.0
+# Resync only while the aircraft is nearly wings-level, |roll| at most this
+# many degrees. The new guided target goes along the aircraft's nose, so a
+# resync in the middle of a 30-degree turn would make it roll out of that
+# turn and turn again (an extra S-turn). A gap over the limit is still caught
+# once the aircraft rolls out. None = resync at any roll. Unknown roll (no
+# attitude telemetry) never blocks the resync.
+BOT_RESYNC_MAX_ROLL_DEG = 15.0
 
 # Metres between a UAV and its bot above which it is reported. A healthy follow
 # sits near UAV_BOT_GAP_M (50 m), so this flags a bot that has been left behind

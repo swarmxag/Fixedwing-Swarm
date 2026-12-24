@@ -7,7 +7,10 @@
 import PropTypes from 'prop-types';
 import React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Box, Button, FormControlLabel, Switch, TextField, Typography } from '@material-ui/core';
+import { Box, Button, FormControlLabel, Switch, TextField, Tooltip, Typography } from '@material-ui/core';
+import ArrowDownward from '@material-ui/icons/ArrowDownward';
+import ArrowUpward from '@material-ui/icons/ArrowUpward';
+import DeleteOutline from '@material-ui/icons/DeleteOutline';
 
 import { setSelectedTool } from '~/features/map/tools';
 import { setAddOnMap } from '~/features/mission-plan/slice';
@@ -79,6 +82,36 @@ export const SectionTitle = ({ children }) => (
 
 SectionTitle.propTypes = { children: PropTypes.node };
 
+/**
+ * Small outlined button with a tooltip. The tooltip sits on a wrapper, so it
+ * still explains a disabled button (a disabled button gets no mouse events).
+ */
+export const ActionButton = ({ tip, children, style, ...rest }) => {
+  const button = (
+    <Button size='small' variant='outlined' style={{ textTransform: 'none', ...style }} {...rest}>
+      {children}
+    </Button>
+  );
+  return tip ? (
+    <Tooltip arrow title={tip} enterDelay={400}>
+      <span style={{ display: 'inline-flex' }}>{button}</span>
+    </Tooltip>
+  ) : (
+    button
+  );
+};
+
+ActionButton.propTypes = {
+  tip: PropTypes.node,
+  children: PropTypes.node,
+  style: PropTypes.object,
+};
+
+/** Thin vertical line between groups of buttons in a toolbar. */
+export const ToolbarDivider = () => (
+  <Box style={{ width: 1, alignSelf: 'stretch', background: 'rgba(128, 128, 128, 0.35)', margin: '0 4px' }} />
+);
+
 /** Map clicks add items to the plan shown in the panel while this is on. */
 export const ClickMapSwitch = ({ disabled = false }) => {
   const dispatch = useDispatch();
@@ -112,18 +145,19 @@ ClickMapSwitch.propTypes = { disabled: PropTypes.bool };
 /** Move / delete buttons acting on the selected row (index null = none). */
 export const RowActions = ({ index, count, onMove, onDelete }) => {
   const none = index === null || index === undefined || index >= count;
-  const small = { minWidth: 0, padding: '3px 8px' };
+  const square = { minWidth: 0, padding: '3px 6px' };
+  const hint = none ? ' (select a row first)' : '';
   return (
     <>
-      <Button size='small' variant='outlined' style={small} title='Move the selected row up' disabled={none || index === 0} onClick={() => onMove(-1)}>
-        ▲
-      </Button>
-      <Button size='small' variant='outlined' style={small} title='Move the selected row down' disabled={none || index === count - 1} onClick={() => onMove(1)}>
-        ▼
-      </Button>
-      <Button size='small' variant='outlined' title='Delete the selected row' disabled={none} onClick={onDelete}>
-        Delete
-      </Button>
+      <ActionButton tip={`Move the selected row up${hint}`} style={square} disabled={none || index === 0} onClick={() => onMove(-1)}>
+        <ArrowUpward fontSize='small' />
+      </ActionButton>
+      <ActionButton tip={`Move the selected row down${hint}`} style={square} disabled={none || index === count - 1} onClick={() => onMove(1)}>
+        <ArrowDownward fontSize='small' />
+      </ActionButton>
+      <ActionButton tip={`Delete the selected row${hint}`} disabled={none} startIcon={<DeleteOutline fontSize='small' />} onClick={onDelete}>
+        Delete row
+      </ActionButton>
     </>
   );
 };

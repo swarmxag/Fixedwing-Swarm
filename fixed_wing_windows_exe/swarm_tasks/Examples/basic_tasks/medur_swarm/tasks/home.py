@@ -14,7 +14,7 @@ from medur_swarm import config, heights, state
 from medur_swarm.uav.guidance import advance_bot_with_uav_pacing, pursuit_target_with_avoidance
 from medur_swarm.uav.management import remove_vehicle
 from medur_swarm.communication.dispatch import apply_pending_topology_command
-from medur_swarm.uav import airborne, topology
+from medur_swarm.uav import airborne, mode_gate, topology
 from medur_swarm.uav.goto import send_goto
 from medur_swarm.uav.telemetry import sync_bot_headings
 
@@ -85,6 +85,10 @@ def run_home_command(data):
             for i, b in enumerate(state.s.swarm):
                 if not topology.is_member(i, member_ids):
                     continue
+                # Before the reach check: a bot riding an aircraft that is not
+                # in GUIDED must not count as having reached a return point.
+                if not mode_gate.ready(i):
+                    continue  # not in GUIDED: bot rides the aircraft
                 current_position = [b.x, b.y]
                 goal = return_xy[return_ind]
                 dx = abs(goal[0] - current_position[0])
@@ -150,6 +154,8 @@ def run_home_return_final_leg(data):
             for i, b in enumerate(state.s.swarm):
                 if not topology.is_member(i, member_ids):
                     continue
+                if not mode_gate.ready(i):
+                    continue  # not in GUIDED: bot rides the aircraft
                 current_position = [b.x, b.y]
                 goal = state.home_pos[i]
                 dx = abs(goal[0] - current_position[0])

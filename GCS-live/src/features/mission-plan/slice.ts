@@ -30,6 +30,29 @@ export type PlanSettings = {
   frame: PlanItem['frame'];
   /** Common plan: each further UAV flies this many metres higher */
   heightStep: number;
+  /**
+   * Low-altitude warning, m (Mission Planner's "Alt Warn"): waypoints and
+   * loiters below it are flagged. A warning only; 0 = off.
+   */
+  altWarn: number;
+};
+
+/**
+ * A plan made by the server's auto planner ("Same plan for all UAVs" panel):
+ * one 3-item plan per selected UAV (VTOL takeoff where it is parked, a
+ * waypoint ahead, an unlimited loiter on its own ring), plus the planner's
+ * summary (launch order and delays, wind used, separation).
+ *
+ * Kept apart from `common` and `byUav`, which it never changes. Not
+ * persisted: it depends on where the UAVs were parked when it was made.
+ */
+export type AutoPlan = {
+  uavIds: string[];
+  byUav: Record<string, PlanItem[]>;
+  summary: Record<string, unknown>;
+  warnings: string[];
+  /** When it was generated, ms */
+  createdAt: number;
 };
 
 export type MissionPlanSliceState = {
@@ -50,10 +73,19 @@ export type MissionPlanSliceState = {
   updatedAt: Record<string, number>;
   /** UAV whose plan is shown in 'individual' scope */
   editUavId: string | null;
+  /**
+   * 'individual' scope: UAVs whose plans are NOT drawn on the map while
+   * another UAV's plan is edited. Hidden rather than shown, so every plan is
+   * on the map by default and a new UAV's plan appears without asking. The
+   * plan being edited is always drawn.
+   */
+  hiddenPlans: string[];
   settings: PlanSettings;
   /** Map clicks add items while true */
   addOnMap: boolean;
   selectedIndex: number | null;
+  /** 'common' scope: the active auto plan, or null (see AutoPlan) */
+  autoPlan: AutoPlan | null;
 };
 
 const initialState: MissionPlanSliceState = {
@@ -63,15 +95,18 @@ const initialState: MissionPlanSliceState = {
   byUav: {},
   updatedAt: {},
   editUavId: null,
+  hiddenPlans: [],
   settings: {
     wpRadius: 90,
     loiterRadius: 60,
     defaultAlt: 100,
     frame: 'relative',
     heightStep: 20,
+    altWarn: 0,
   },
   addOnMap: false,
   selectedIndex: null,
+  autoPlan: null,
 };
 
 let nextId = 1;
@@ -148,6 +183,17 @@ const { actions, reducer } = createSlice({
     setEditUav(state, action: PayloadAction<string | null>) {
       state.editUavId = action.payload;
       state.selectedIndex = null;
+    },
+    /** Show or hide one UAV's plan on the map ('individual' scope). */
+    togglePlanHidden(state, action: PayloadAction<string>) {
+      const hidden = state.hiddenPlans ?? [];
+      state.hiddenPlans = hidden.includes(action.payload)
+        ? hidden.filter((id) => id !== action.payload)
+        : [...hidden, action.payload];
+    },
+    /** Replace the list of hidden plans ([] = show every plan). */
+    setHiddenPlans(state, action: PayloadAction<string[]>) {
+      state.hiddenPlans = [...action.payload];
     },
     setPlanSetting(
       state,
@@ -273,6 +319,7 @@ const { actions, reducer } = createSlice({
     forgetUavPlans(state, action: PayloadAction<string[]>) {
       for (const uavId of action.payload) {
         delete state.byUav[uavId];
+        state.hiddenPlans = (state.hiddenPlans ?? []).filter((id) => id !== uavId);
         if (state.updatedAt) {
           delete state.updatedAt[uavId];
         }
@@ -317,12 +364,46 @@ const { actions, reducer } = createSlice({
 
       state.selectedIndex = null;
     },
+
+    /** Store the auto planner's result ('common' scope). */
+    setAutoPlan(
+      state,
+      action: PayloadAction<{
+        uavIds: string[];
+        plans: Record<string, Array<Omit<PlanItem, 'id'>>>;
+        summary: Record<string, unknown>;
+        warnings?: string[];
+      }>
+    ) {
+      const { uavIds, plans, summary, warnings } = action.payload;
+      state.autoPlan = {
+        uavIds: [...uavIds],
+        byUav: Object.fromEntries(
+          Object.entries(plans).map(([uavId, items]) => [
+            uavId,
+            items.map((item) => ({ ...item, id: newId() })),
+          ])
+        ),
+        summary,
+        warnings: [...(warnings ?? [])],
+        createdAt: Date.now(),
+      };
+      state.selectedIndex = null;
+      state.addOnMap = false;
+    },
+
+    /** Drop the auto plan: the common table comes back as it was. */
+    clearAutoPlan(state) {
+      state.autoPlan = null;
+      state.selectedIndex = null;
+    },
   },
 });
 
 export const {
   addPlanItemAt,
   addPlanItemBelow,
+  clearAutoPlan,
   forgetUavPlans,
   movePlanItem,
   removePlanItem,
@@ -330,10 +411,13 @@ export const {
   replaceUavPlans,
   selectPlanItem,
   setAddOnMap,
+  setAutoPlan,
   setEditUav,
+  setHiddenPlans,
   setMissionType,
   setPlanSetting,
   setScope,
+  togglePlanHidden,
   updatePlanItem,
 } = actions;
 

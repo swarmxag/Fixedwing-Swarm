@@ -1,0 +1,2496 @@
+{
+ "ok": true,
+ "reasons": [],
+ "uavs": [
+  {
+   "uid": 1,
+   "target_index": 0,
+   "alt_assigned": 350.0,
+   "launch_time_s": 75.0,
+   "loiter_entry_time_s": 810.5576843612369,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 5205.902728442837,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36743226196794,
+     "lon": 149.15916086706216,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.36743226196794,
+     "lon": 149.15916086706216,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36695133233305,
+     "lon": 149.15866826696364,
+     "alt": 350.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36635256232932,
+     "lon": 149.1580869001061,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36569232678275,
+     "lon": 149.15751395529793,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36500709158955,
+     "lon": 149.15698657475133,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36429896401925,
+     "lon": 149.15650637912486,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36357012168585,
+     "lon": 149.15607484385342,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36282280584606,
+     "lon": 149.15569329462267,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36205931450243,
+     "lon": 149.15536290330604,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36128199533266,
+     "lon": 149.1550846843762,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3604932384668,
+     "lon": 149.1548594918016,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35969546913469,
+     "lon": 149.1546880164383,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35889114020629,
+     "lon": 149.15457078392407,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.358082724647836,
+     "lon": 149.15450815308108,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35731770850932,
+     "lon": 149.15449931169252,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.356508466198356,
+     "lon": 149.15454324549282,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.355702462531674,
+     "lon": 149.1546418608173,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35490217533661,
+     "lon": 149.1547948528775,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35380475464206,
+     "lon": 149.15509663557407,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35268715717494,
+     "lon": 149.1555188343688,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 21,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.322817300428824,
+     "lon": 149.1686715468143,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 22,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.321799710855615,
+     "lon": 149.16523,
+     "alt": 350.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  },
+  {
+   "uid": 2,
+   "target_index": 1,
+   "alt_assigned": 300.0,
+   "launch_time_s": 120.0,
+   "loiter_entry_time_s": 789.2174180973982,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 5278.683355159503,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36650534145948,
+     "lon": 149.16050961722453,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.36650534145948,
+     "lon": 149.16050961722453,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36602441724726,
+     "lon": 149.1600170147562,
+     "alt": 300.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36535133389973,
+     "lon": 149.15937191221917,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36464534502044,
+     "lon": 149.15878155663276,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36390943327468,
+     "lon": 149.1582484406826,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36310588204444,
+     "lon": 149.15775157435004,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36227638254631,
+     "lon": 149.15732294649018,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.361467858540664,
+     "lon": 149.15698078503075,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36064283497866,
+     "lon": 149.15670346343214,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35980479692288,
+     "lon": 149.15649215116343,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35895728430435,
+     "lon": 149.15634773876604,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.358103876965366,
+     "lon": 149.1562708341258,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35724817953541,
+     "lon": 149.15626175994,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.356348944325276,
+     "lon": 149.1563255232301,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35545538430725,
+     "lon": 149.15646418126684,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.354615567896616,
+     "lon": 149.1566646884041,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35378819418007,
+     "lon": 149.15693135393116,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35297675727475,
+     "lon": 149.15726304967873,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35177671580222,
+     "lon": 149.1578914399022,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35063356340849,
+     "lon": 149.15866180458468,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 21,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.32430421370551,
+     "lon": 149.17884227481827,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 22,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.32270961061291,
+     "lon": 149.17574379726207,
+     "alt": 300.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  },
+  {
+   "uid": 3,
+   "target_index": 2,
+   "alt_assigned": 450.0,
+   "launch_time_s": 0.0,
+   "loiter_entry_time_s": 679.1954476427761,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 5323.03655332624,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36557840575188,
+     "lon": 149.16185833655646,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.36557840575188,
+     "lon": 149.16185833655646,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36509748696248,
+     "lon": 149.16136573171906,
+     "alt": 450.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36438705510132,
+     "lon": 149.16069298630006,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36363648204866,
+     "lon": 149.16008868758044,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36285018239935,
+     "lon": 149.15955638788813,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36203278074939,
+     "lon": 149.15909921579936,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36118908447979,
+     "lon": 149.15871985777673,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36032405546781,
+     "lon": 149.15842054241512,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.359398383352534,
+     "lon": 149.15819432386257,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.358505629954415,
+     "lon": 149.15806406424423,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.357607324512486,
+     "lon": 149.1580176957213,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.356708749382946,
+     "lon": 149.15805548817062,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35581518833487,
+     "lon": 149.15817721657822,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35493189548225,
+     "lon": 149.1583821624279,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35406406439431,
+     "lon": 149.15866911799034,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35321679756569,
+     "lon": 149.15903639348565,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35239507642604,
+     "lon": 149.15948182707632,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35160373206449,
+     "lon": 149.16000279763017,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35103296473694,
+     "lon": 149.16044126909958,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3504837933972,
+     "lon": 149.16091906367566,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 21,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.349958034446,
+     "lon": 149.16143460026208,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 22,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3494249882895,
+     "lon": 149.16202418179415,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 23,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.32749018217256,
+     "lon": 149.18841317062783,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 24,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.32538530990872,
+     "lon": 149.18580729464352,
+     "alt": 450.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  },
+  {
+   "uid": 4,
+   "target_index": 3,
+   "alt_assigned": 400.0,
+   "launch_time_s": 30.0,
+   "loiter_entry_time_s": 639.5236744493991,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 5339.716013671102,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36465145484719,
+     "lon": 149.16320702505743,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.36465145484719,
+     "lon": 149.16320702505743,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.364170541480746,
+     "lon": 149.1627144178518,
+     "alt": 400.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36345636403066,
+     "lon": 149.16204566412767,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3626579644463,
+     "lon": 149.16142838100194,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36185745302452,
+     "lon": 149.16092604973957,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3610240225023,
+     "lon": 149.1605111083826,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36016405936674,
+     "lon": 149.1601867338508,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.359239754828465,
+     "lon": 149.15994631991887,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35834616684578,
+     "lon": 149.15981458822168,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35744656505366,
+     "lon": 149.1597787511597,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35654784211287,
+     "lon": 149.1598390801255,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35565688372512,
+     "lon": 149.15999510971858,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35478051588049,
+     "lon": 149.1602456414083,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35388337697602,
+     "lon": 149.1606082943693,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35305772984981,
+     "lon": 149.16104576994633,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35226658516351,
+     "lon": 149.16156968993866,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35151600343535,
+     "lon": 149.16217603843273,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35077783492967,
+     "lon": 149.16289632512294,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.350285302283886,
+     "lon": 149.16345997129258,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3498241319827,
+     "lon": 149.16406184629312,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 21,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.349396311574694,
+     "lon": 149.16469935554832,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 22,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.34900368484745,
+     "lon": 149.16536975103912,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 23,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.33223522957451,
+     "lon": 149.19696008495472,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 24,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.32971880876853,
+     "lon": 149.19497029226414,
+     "alt": 400.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  },
+  {
+   "uid": 5,
+   "target_index": 4,
+   "alt_assigned": 350.0,
+   "launch_time_s": 60.0,
+   "loiter_entry_time_s": 602.6962852353588,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 5328.697965884736,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36372448874741,
+     "lon": 149.1645556827271,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.36372448874741,
+     "lon": 149.1645556827271,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36324358080408,
+     "lon": 149.16406307315395,
+     "alt": 350.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36252567472617,
+     "lon": 149.16340069688061,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36175632695823,
+     "lon": 149.16283085408767,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36098505475031,
+     "lon": 149.16238059997647,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36013873736445,
+     "lon": 149.16200724516167,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35926571232618,
+     "lon": 149.16174085436853,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.358375025601305,
+     "lon": 149.16158418435677,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35747590586354,
+     "lon": 149.16153885480335,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35657766886035,
+     "lon": 149.16160533166808,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35568962088901,
+     "lon": 149.16178292251865,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35482096238315,
+     "lon": 149.16206978385665,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35398069260848,
+     "lon": 149.16246294036293,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.353177516454075,
+     "lon": 149.1629583158564,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35245644052481,
+     "lon": 149.163518937755,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.351749100613084,
+     "lon": 149.16419795532985,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35110197151129,
+     "lon": 149.16496121114537,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35052175651604,
+     "lon": 149.16580079711338,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35015866802591,
+     "lon": 149.16642929495907,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3498331717724,
+     "lon": 149.1670877553262,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 21,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.34956603338552,
+     "lon": 149.1677230909234,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 22,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.349317529711804,
+     "lon": 149.1684297751443,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 23,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.33831856936853,
+     "lon": 149.20411494454612,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 24,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.33551220724784,
+     "lon": 149.20282599022937,
+     "alt": 350.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  },
+  {
+   "uid": 6,
+   "target_index": 5,
+   "alt_assigned": 300.0,
+   "launch_time_s": 105.0,
+   "loiter_entry_time_s": 584.3984956436245,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 5289.383919919997,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36279750745459,
+     "lon": 149.16590430956492,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.36279750745459,
+     "lon": 149.16590430956492,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3623166049345,
+     "lon": 149.16541169762507,
+     "alt": 300.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3616697459802,
+     "lon": 149.1648195055992,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.360933875295615,
+     "lon": 149.16429186670953,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36015312454805,
+     "lon": 149.16387119226505,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.359337882923455,
+     "lon": 149.16356307689014,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35849899825163,
+     "lon": 149.16337161701628,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35764763262778,
+     "lon": 149.16329935654304,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35679511386923,
+     "lon": 149.1633472531776,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35595278478517,
+     "lon": 149.16351466589035,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35513185226548,
+     "lon": 149.1637993636431,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35438376650135,
+     "lon": 149.16417384783614,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35363545640969,
+     "lon": 149.1646746940362,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.352939372345304,
+     "lon": 149.16527738307028,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.352304774421356,
+     "lon": 149.16597389478278,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35174010458736,
+     "lon": 149.16675496153368,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35125287438748,
+     "lon": 149.16761019152767,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35084956509802,
+     "lon": 149.16852820705424,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.350481223406916,
+     "lon": 149.16970595415523,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35025082726752,
+     "lon": 149.17093482584198,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 21,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.34548752308322,
+     "lon": 149.20960022291553,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 22,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.34252240541433,
+     "lon": 149.2090553886166,
+     "alt": 300.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  },
+  {
+   "uid": 7,
+   "target_index": 6,
+   "alt_assigned": 450.0,
+   "launch_time_s": 15.0,
+   "loiter_entry_time_s": 514.1775119681354,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 5216.369034340021,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.361870510970725,
+     "lon": 149.16725290557056,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.361870510970725,
+     "lon": 149.16725290557056,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36138961387403,
+     "lon": 149.16676029126478,
+     "alt": 450.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36077440051459,
+     "lon": 149.16620809916472,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36010637062813,
+     "lon": 149.16575653251058,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.359396504171514,
+     "lon": 149.16541301084524,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35861225546864,
+     "lon": 149.16517328850196,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35785354023857,
+     "lon": 149.1650679035465,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35709001472974,
+     "lon": 149.1650818720941,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35633422714393,
+     "lon": 149.1652149612287,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.355598598171106,
+     "lon": 149.16546498046927,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.354895216885296,
+     "lon": 149.16582781798002,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35423564211124,
+     "lon": 149.16629750833425,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35363071252315,
+     "lon": 149.16686633070685,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35309036859257,
+     "lon": 149.16752493587066,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35262348930623,
+     "lon": 149.1682624999033,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.352237746332044,
+     "lon": 149.1690669020744,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35193947802396,
+     "lon": 149.16992492398958,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35173358533086,
+     "lon": 149.17082246672246,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35162345131515,
+     "lon": 149.17174478237234,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.351610885599406,
+     "lon": 149.1726767162531,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 21,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35343752909251,
+     "lon": 149.21316075441558,
+     "alt": 450.0,
+     "role": "route"
+    },
+    {
+     "seq": 22,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.35044350334484,
+     "lon": 149.21336128750704,
+     "alt": 450.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  },
+  {
+   "uid": 8,
+   "target_index": 7,
+   "alt_assigned": 400.0,
+   "launch_time_s": 45.0,
+   "loiter_entry_time_s": 486.360617193399,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 5105.903219019088,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36094349929787,
+     "lon": 149.1686014707435,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.36094349929787,
+     "lon": 149.1686014707435,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36046260762471,
+     "lon": 149.1681088540726,
+     "alt": 400.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35995355841652,
+     "lon": 149.16765728993002,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35939801627926,
+     "lon": 149.1672965252183,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35880677595354,
+     "lon": 149.16703356803922,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35814675238608,
+     "lon": 149.1668661267361,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3575186404929,
+     "lon": 149.16681974408266,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35684689460172,
+     "lon": 149.1668888385831,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35623399741082,
+     "lon": 149.16706286646374,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35560623253641,
+     "lon": 149.16736275625823,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35505937230521,
+     "lon": 149.16774275426712,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35452764240725,
+     "lon": 149.1682485630774,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35409216357637,
+     "lon": 149.16880301486208,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3537005576777,
+     "lon": 149.1694727961251,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.353412567877335,
+     "lon": 149.1701557245695,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35319355541699,
+     "lon": 149.1709339407045,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35307693261838,
+     "lon": 149.17168872040958,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35304867231604,
+     "lon": 149.17251084706916,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35309194028401,
+     "lon": 149.1731122155791,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35318883955454,
+     "lon": 149.17370419916188,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 21,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36181923099278,
+     "lon": 149.21465557610483,
+     "alt": 400.0,
+     "role": "route"
+    },
+    {
+     "seq": 22,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.35891510113566,
+     "lon": 149.21556678693688,
+     "alt": 400.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  },
+  {
+   "uid": 9,
+   "target_index": 8,
+   "alt_assigned": 350.0,
+   "launch_time_s": 90.0,
+   "loiter_entry_time_s": 475.21311765335986,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 4952.399231480342,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.36001647243802,
+     "lon": 149.1699500050834,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.36001647243802,
+     "lon": 149.1699500050834,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35953558618856,
+     "lon": 149.16945738604815,
+     "alt": 350.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3591708263784,
+     "lon": 149.1691361934423,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35873005845857,
+     "lon": 149.168862166987,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35825897815341,
+     "lon": 149.16867804000685,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35776979701426,
+     "lon": 149.1685885839305,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35727519558998,
+     "lon": 149.16859611591897,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35678799470578,
+     "lon": 149.16870043897427,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35632082312928,
+     "lon": 149.16889884722679,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3558857902379,
+     "lon": 149.1691861962462,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35552770367243,
+     "lon": 149.16951837543144,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3551843968228,
+     "lon": 149.16995305264578,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.3549026846793,
+     "lon": 149.17044934264743,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35468986899638,
+     "lon": 149.17099438144007,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35455146573766,
+     "lon": 149.1715740418722,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35449106215039,
+     "lon": 149.1721732997204,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35451022381769,
+     "lon": 149.1727766229887,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.354608454093956,
+     "lon": 149.17336837434604,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35478320697302,
+     "lon": 149.17393321629027,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.370297203367834,
+     "lon": 149.2140087452585,
+     "alt": 350.0,
+     "role": "route"
+    },
+    {
+     "seq": 21,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.36758589887526,
+     "lon": 149.21557218693408,
+     "alt": 350.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  },
+  {
+   "uid": 10,
+   "target_index": 9,
+   "alt_assigned": 300.0,
+   "launch_time_s": 135.0,
+   "loiter_entry_time_s": 465.2403899035151,
+   "loiter": {
+    "radius_cmd": 300.0,
+    "radius_flown_planned": 332.6780922389886,
+    "direction": "CCW"
+   },
+   "route_length_m": 4749.725470210406,
+   "mission_items": [
+    {
+     "seq": 0,
+     "frame": 0,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35908943039323,
+     "lon": 149.17129850858973,
+     "alt": 584.0,
+     "role": "home"
+    },
+    {
+     "seq": 1,
+     "frame": 3,
+     "command": 84,
+     "param3": 0.0,
+     "lat": -35.35908943039323,
+     "lon": 149.17129850858973,
+     "alt": 35,
+     "role": "vtol_takeoff"
+    },
+    {
+     "seq": 2,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35860854956759,
+     "lon": 149.1708058871909,
+     "alt": 300.0,
+     "role": "transition_point"
+    },
+    {
+     "seq": 3,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35838876533369,
+     "lon": 149.17061615837176,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 4,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35810426605804,
+     "lon": 149.17045417568647,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 5,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35784394097488,
+     "lon": 149.17037054866628,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 6,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35757589097074,
+     "lon": 149.17034035821433,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 7,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35730742548143,
+     "lon": 149.17036442706276,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 8,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35700344854629,
+     "lon": 149.17046012712512,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 9,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.356758934698185,
+     "lon": 149.17059755730992,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 10,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35650173578105,
+     "lon": 149.1708172682212,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 11,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35631221087647,
+     "lon": 149.1710506131022,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 12,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.356134437169274,
+     "lon": 149.1713664442944,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 13,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35602395810423,
+     "lon": 149.17166608361632,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 14,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35594817474755,
+     "lon": 149.1720379451888,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 15,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.355930764760345,
+     "lon": 149.1723658449999,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 16,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35595779856086,
+     "lon": 149.17269277158766,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 17,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35602853901343,
+     "lon": 149.17300981058608,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 18,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.35616367252859,
+     "lon": 149.1733556855042,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 19,
+     "frame": 3,
+     "command": 16,
+     "param3": 0.0,
+     "lat": -35.378493243983435,
+     "lon": 149.21123819158427,
+     "alt": 300.0,
+     "role": "route"
+    },
+    {
+     "seq": 20,
+     "frame": 3,
+     "command": 17,
+     "param3": -300.0,
+     "lat": -35.37605929666516,
+     "lon": 149.21337648749915,
+     "alt": 300.0,
+     "role": "loiter_unlim"
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "worst_separation_index": 1.0335917312661493,
+  "track_crossings": 0,
+  "closest_track_distance_m": 159.99085264883772,
+  "pad_spacing_m": 160.0,
+  "transition_heading_deg": 320.0,
+  "turn_side": "right",
+  "loiter_radius_cmd_m": 300.0,
+  "all_loitering_by_s": 810.5576843612369
+ }
+}

@@ -131,11 +131,16 @@ export const legInfo = (items) => {
  * What each UAV gets. Common plan: the same items, each further UAV (in
  * the given order) flying `heightStep` metres higher (AUTO missions are
  * separated vertically only). Individual: each UAV's own plan.
+ *
+ * Common scope with an active auto plan: each UAV's generated plan, as the
+ * planner made it (its heights already include the step).
  */
-export const plansForUavs = ({ scope, common, byUav, settings }, uavIds) => {
+export const plansForUavs = ({ scope, common, byUav, settings, autoPlan }, uavIds) => {
   const out = {};
   uavIds.forEach((uavId, index) => {
-    if (scope === 'common') {
+    if (scope === 'common' && autoPlan) {
+      out[uavId] = autoPlan.byUav[uavId] ?? [];
+    } else if (scope === 'common') {
       const step = index * (Number(settings.heightStep) || 0);
       out[uavId] = common.map((item) =>
         NO_ALTITUDE.has(item.command) ? item : { ...item, alt: item.alt + step }
@@ -145,6 +150,62 @@ export const plansForUavs = ({ scope, common, byUav, settings }, uavIds) => {
     }
   });
   return out;
+};
+
+// --- per-UAV plan overview -----------------------------------------------------
+
+/**
+ * One colour per UAV for the per-UAV plan view (list swatch, map path). Same
+ * palette and order as the per-UAV mission overlay (layers/mission-info.jsx)
+ * and the goal preview, so a UAV reads as the same colour everywhere.
+ */
+export const PLAN_COLORS = [
+  '#cd5c5c',
+  '#ffa500',
+  '#40e0d0',
+  '#ff7f50',
+  '#87cefa',
+  '#da70d6',
+  '#32cd32',
+  '#6495ed',
+  '#ff69b4',
+  '#ba55d3',
+];
+
+const byNaturalOrder = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+
+/**
+ * UAVs the per-UAV view lists and draws: exactly the UAVs in the UAV slice
+ * (`state.uavs.order`). Once a UAV is removed from it, its plan is not shown
+ * any more; the plan stays stored and comes back if the UAV reappears.
+ */
+export const planUavIds = (uavIds) => [...uavIds].sort(byNaturalOrder);
+
+/**
+ * Colour of a UAV's plan. Tied to the UAV id itself (UAV 1 -> first colour),
+ * not to its place in the list, so it does not change when another UAV
+ * connects or disconnects; ids that are not numbers fall back to the place
+ * in `ids`.
+ */
+export const planColor = (uavId, ids = []) => {
+  const n = Number(uavId);
+  const index = Number.isInteger(n) && n > 0 ? n - 1 : Math.max(0, ids.indexOf(uavId));
+  return PLAN_COLORS[index % PLAN_COLORS.length];
+};
+
+/** Short summary of a plan for the per-UAV list: items, length, altitudes. */
+export const planSummary = (items) => {
+  if (!items?.length) {
+    return null;
+  }
+
+  const alts = items.filter((i) => !NO_ALTITUDE.has(i.command)).map((i) => Number(i.alt));
+  return {
+    count: items.length,
+    lengthM: legInfo(items).total,
+    minAlt: alts.length ? Math.min(...alts) : null,
+    maxAlt: alts.length ? Math.max(...alts) : null,
+  };
 };
 
 /** The plan without UI-only fields, as the server expects it. */
@@ -225,6 +286,90 @@ export const fenceProblems = (items, outer, obstacles = []) => {
     prev = item;
   });
   return problems;
+};
+
+// --- low altitude warning (Mission Planner "Alt Warn") ------------------------
+
+/**
+ * Commands checked against the low-altitude warning: the navigation commands
+ * that hold an altitude, without takeoff, land and return to launch -- what
+ * Mission Planner checks for its "Alt Warn" on Write. As there, the Alt
+ * column is compared as it is, whatever its frame.
+ */
+const ALT_WARN_COMMANDS = new Set([
+  'WAYPOINT',
+  'LOITER_UNLIM',
+  'LOITER_TURNS',
+  'LOITER_TIME',
+  'LOITER_TO_ALT',
+]);
+
+/** Numbers (1-based) of the items below `altWarn` m; none when it is 0 (off). */
+export const lowAltItems = (items, altWarn) => {
+  const limit = Number(altWarn) || 0;
+  if (limit <= 0) {
+    return [];
+  }
+
+  return items.flatMap((item, index) =>
+    ALT_WARN_COMMANDS.has(item.command) && Number(item.alt) < limit ? [index + 1] : []
+  );
+};
+
+// --- unsafe terrain areas ---------------------------------------------------
+
+/** Ray casting on a ring of [lat, lon] points (the terrain areas' order). */
+const inLatLonRing = (lat, lon, ring) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [yi, xi] = ring[i];
+    const [yj, xj] = ring[j];
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+
+  return inside;
+};
+
+/**
+ * Per item: the unsafe terrain area its position falls in, as the area's
+ * severity ('red': terrain above the safety altitude, 'yellow': below it but
+ * inside the safety margin), or null. Red wins where areas overlap. Uses the
+ * red / yellow areas the server sends for the map (computed for the swarm's
+ * safety altitude, not for each item's own altitude), so this is a warning
+ * only: nothing is blocked by it.
+ */
+export const terrainFlags = (items, unsafeTerrain) => {
+  const areas = unsafeTerrain?.areas ?? [];
+  return items.map((item) => {
+    if (areas.length === 0 || !hasPosition(item)) {
+      return null;
+    }
+
+    let flag = null;
+    for (const area of areas) {
+      if (
+        area.polygon?.length >= 3 &&
+        inLatLonRing(item.lat, item.lon, area.polygon) &&
+        !(area.holes ?? []).some((hole) => inLatLonRing(item.lat, item.lon, hole))
+      ) {
+        if (area.severity !== 'yellow') {
+          return 'red'; // an area without a severity (older server) is red
+        }
+
+        flag = 'yellow';
+      }
+    }
+
+    return flag;
+  });
+};
+
+/** Operator text for a terrain flag. */
+export const TERRAIN_FLAG_TEXT = {
+  red: 'Inside a red terrain area: the terrain is higher than the safety altitude',
+  yellow: 'Inside a yellow terrain area: the terrain is within the safety margin of the safety altitude',
 };
 
 // --- Mission Planner .waypoints files ----------------------------------------

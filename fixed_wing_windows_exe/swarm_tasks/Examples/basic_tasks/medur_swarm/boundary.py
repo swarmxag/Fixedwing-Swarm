@@ -49,7 +49,9 @@ def check_points(points, what):
     """Raise FenceViolation if any (x, y) sim-frame point is outside the fence."""
     fence = _fence()
     if fence is None:
-        print(f"[fence] no fence outline loaded -- {what} not checked (draw the fence again)")
+        print(
+            f"[fence] no fence outline loaded -- {what} not checked (draw the fence again)"
+        )
         return
     for k, p in enumerate(points):
         x, y = float(p[0]), float(p[1])
@@ -81,8 +83,12 @@ def check_loiter(centres, what):
             p_lat = lat + north / 111320.0
             p_lon = lon + east / (111320.0 * max(math.cos(math.radians(lat)), 1e-6))
             try:
-                cx, cy = locatePosition.geoToCart(state.origin, config.END_DISTANCE, [p_lat, p_lon])
-                inside = fence.covers(Point(float(cx) / 2, float(cy) / 2))  # back to the sim frame
+                cx, cy = locatePosition.geoToCart(
+                    state.origin, config.END_DISTANCE, [p_lat, p_lon]
+                )
+                inside = fence.covers(
+                    Point(float(cx) / 2, float(cy) / 2)
+                )  # back to the sim frame
             except ValueError:  # beyond the mapped area, so beyond the fence too
                 inside = False
             if not inside:
@@ -104,7 +110,11 @@ def snapshot(uav_ids=(), indexes=()):
         except OSError:
             files[path] = None
     with state.active_goal_tasks_lock:
-        tasks = {i: state.active_goal_tasks[i] for i in indexes if i in state.active_goal_tasks}
+        tasks = {
+            i: state.active_goal_tasks[i]
+            for i in indexes
+            if i in state.active_goal_tasks
+        }
     return files, tasks
 
 
@@ -129,7 +139,9 @@ def check_csv_paths(paths, what, restore=None):
     """Raise FenceViolation if any point of these per-UAV path CSVs is outside
     the fence. With `restore` (from snapshot()), undo the plan first."""
     if _fence() is None:
-        print(f"[fence] no fence outline loaded -- {what} paths not checked (draw the fence again)")
+        print(
+            f"[fence] no fence outline loaded -- {what} paths not checked (draw the fence again)"
+        )
         return
     try:
         for path in paths:

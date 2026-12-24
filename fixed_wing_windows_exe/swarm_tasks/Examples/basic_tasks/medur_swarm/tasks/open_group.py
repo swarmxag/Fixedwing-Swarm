@@ -11,6 +11,7 @@ from swarm_tasks.simulation import simulation as sim
 
 from medur_swarm import config, state
 from medur_swarm.communication.dispatch import apply_pending_topology_command
+from medur_swarm.uav import mode_gate
 from medur_swarm.uav.telemetry import sync_bot_headings
 from medur_swarm.uav.guidance import (
     _drive_vehicle_towards,
@@ -77,6 +78,12 @@ def run_group_split_command(data):
             for i, b in enumerate(state.s.swarm):
                 current_position = [b.x, b.y]
                 if state.group_split_flag_array[i]:
+                    # Only the UAVs this command drives. Before the reach
+                    # check, so a bot riding a non-GUIDED aircraft never
+                    # counts as arrived.
+                    if not mode_gate.ready(i):
+                        continue  # not in GUIDED: bot rides the aircraft
+                    current_position = [b.x, b.y]
                     dx = abs(state.group_split_goal_pos[i][0] - current_position[0])
                     dy = abs(state.group_split_goal_pos[i][1] - current_position[1])
                     if dx <= 10 and dy <= 10:
