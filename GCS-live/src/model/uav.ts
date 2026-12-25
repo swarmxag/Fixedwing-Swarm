@@ -32,6 +32,20 @@ export type UAVBattery = {
   charging?: boolean;
 };
 
+/**
+ * One battery monitor of the UAV as reported by MAVLink BATTERY_STATUS.
+ * `id` is the MAVLink battery ID (0 = BATT_*, 1 = BATT2_*, ...).
+ */
+export type UAVBatteryWithId = {
+  id: number;
+  voltage?: number;
+  percentage?: number;
+};
+
+/** Wire format: [battery id, voltage in 0.1 V or null, remaining % or null] */
+// eslint-disable-next-line @typescript-eslint/ban-types -- JSON null from the server
+type RawBatteryEntry = [number, number | null, number | null];
+
 interface Status extends UAVStatusInfo {
   airspeed?: number;
   gimbalHeading?: number;
@@ -43,6 +57,9 @@ interface Status extends UAVStatusInfo {
   homeLat?: number;
   homeLon?: number;
   SwarmChainLink?: boolean;
+  batteries?: RawBatteryEntry[];
+  /** Telemetry link quality in percent (0-100), from MAVLink packet loss */
+  linkQuality?: number;
 }
 
 /**
@@ -60,6 +77,8 @@ export default class UAV {
   _position?: GPSPosition;
   age?: UAVAge;
   battery: UAVBattery;
+  batteries: UAVBatteryWithId[];
+  linkQuality?: number;
   gpsFix: GPSFix;
   heading?: number;
   lastUpdated?: number;
@@ -102,6 +121,7 @@ export default class UAV {
       percentage: undefined,
       charging: undefined,
     };
+    this.batteries = [];
     this.gpsFix = {
       type: GPSFixType.NO_GPS,
       numSatellites: undefined,
@@ -295,6 +315,8 @@ export default class UAV {
       gps,
       errors,
       battery,
+      batteries,
+      linkQuality,
       light,
       debug,
       airspeed,
@@ -441,6 +463,26 @@ export default class UAV {
       }
     }
 
+    if (Array.isArray(batteries)) {
+      const newBatteries: UAVBatteryWithId[] = batteries.map(
+        ([id, voltageRaw, percentage]) => ({
+          id,
+          voltage: isNil(voltageRaw) ? undefined : voltageRaw / 10,
+          percentage: isNil(percentage) ? undefined : percentage,
+        })
+      );
+
+      if (!isEqual(this.batteries, newBatteries)) {
+        this.batteries = newBatteries;
+        updated = true;
+      }
+    }
+
+    if (typeof linkQuality === 'number' && this.linkQuality !== linkQuality) {
+      this.linkQuality = linkQuality;
+      updated = true;
+    }
+
     return updated;
   };
   /* eslint-enable complexity */
@@ -463,6 +505,8 @@ export default class UAV {
       id: this._id,
       age: this.age,
       battery: { ...this.battery },
+      batteries: this.batteries.map((b) => ({ ...b })),
+      linkQuality: this.linkQuality,
       debugString: this.debugString,
       errors: [...this._errors],
       gpsFix: { ...this.gpsFix },

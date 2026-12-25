@@ -53,6 +53,39 @@ export type AutoPlan = {
   warnings: string[];
   /** When it was generated, ms */
   createdAt: number;
+  /**
+   * The landing planner's result, once "Landing" was generated: its items
+   * are appended to each UAV's plan in `byUav` (items 4-8), this holds the
+   * order, gaps and safe arcs. Absent without a landing.
+   */
+  landing?: {
+    summary: Record<string, unknown>;
+    warnings: string[];
+    createdAt: number;
+  };
+  /** When "Land" was confirmed for each UAV, ms (the next UAV's gap counts from it) */
+  landPressedAt?: Record<string, number>;
+  /** UAV whose auto plan the table and the map edit; absent = view all */
+  editUavId?: string;
+  /**
+   * When each UAV's auto plan was last changed by hand, ms. A change after
+   * `createdAt` (or after `landing.createdAt`) is not covered by the
+   * planner's separation check.
+   */
+  editedAt?: Record<string, number>;
+};
+
+/** Items of the auto plan before the landing: takeoff, waypoint, loiter. */
+export const AUTO_PLAN_ITEMS = 3;
+
+/** Index of the landing's DO_LAND_START in a UAV's auto plan, or -1. */
+export const landingStartIndex = (items: PlanItem[]): number =>
+  items.findIndex((item) => item.command === 'DO_LAND_START');
+
+/** A UAV's auto plan without its landing (all of it when there is none). */
+const withoutLanding = (auto: AutoPlan, items: PlanItem[]): PlanItem[] => {
+  const at = auto.landing ? landingStartIndex(items) : -1;
+  return at < 0 ? items : items.slice(0, at);
 };
 
 export type MissionPlanSliceState = {
@@ -151,6 +184,20 @@ const touch = (state: MissionPlanSliceState, uavId: string) => {
 /** The list the panel is editing right now (draft-safe). */
 const current = (state: MissionPlanSliceState): PlanItem[] | null => {
   if (state.scope === 'common') {
+    // With an auto plan: the auto plan of the UAV picked for editing (none
+    // picked = nothing is edited). The common plan is kept, unchanged.
+    const auto = state.autoPlan;
+    if (auto) {
+      const id = auto.editUavId;
+      const list = id === undefined ? undefined : auto.byUav[id];
+      if (id === undefined || !list) {
+        return null;
+      }
+
+      auto.editedAt = { ...auto.editedAt, [id]: Date.now() };
+      return list;
+    }
+
     return state.common;
   }
 
@@ -355,7 +402,15 @@ const { actions, reducer } = createSlice({
     /** Replace the edited plan (file load, read from UAV, clear). */
     replacePlan(state, action: PayloadAction<Array<Omit<PlanItem, 'id'>>>) {
       const items = action.payload.map((item) => ({ ...item, id: newId() }));
-      if (state.scope === 'common') {
+      const auto = state.autoPlan;
+      if (state.scope === 'common' && auto) {
+        // Into the auto plan of the UAV being edited, never the hidden common plan
+        const id = auto.editUavId;
+        if (id !== undefined && auto.byUav[id]) {
+          auto.byUav[id] = items;
+          auto.editedAt = { ...auto.editedAt, [id]: Date.now() };
+        }
+      } else if (state.scope === 'common') {
         state.common = items;
       } else if (state.editUavId !== null) {
         state.byUav[state.editUavId] = items;
@@ -392,10 +447,74 @@ const { actions, reducer } = createSlice({
       state.addOnMap = false;
     },
 
+    /** Pick the UAV whose auto plan is edited (undefined = view all). */
+    setAutoEditUav(state, action: PayloadAction<string | undefined>) {
+      if (state.autoPlan) {
+        state.autoPlan.editUavId =
+          action.payload !== undefined && state.autoPlan.byUav[action.payload]
+            ? action.payload
+            : undefined;
+        state.selectedIndex = null;
+        state.addOnMap = false;
+      }
+    },
+
     /** Drop the auto plan: the common table comes back as it was. */
     clearAutoPlan(state) {
       state.autoPlan = null;
       state.selectedIndex = null;
+    },
+
+    /**
+     * Append the landing planner's items to each UAV's auto plan (replacing
+     * an earlier landing: everything from its DO_LAND_START on).
+     */
+    setAutoLanding(
+      state,
+      action: PayloadAction<{
+        plans: Record<string, Array<Omit<PlanItem, 'id'>>>;
+        summary: Record<string, unknown>;
+        warnings?: string[];
+      }>
+    ) {
+      const auto = state.autoPlan;
+      if (!auto) {
+        return;
+      }
+
+      const { plans, summary, warnings } = action.payload;
+      for (const [uavId, items] of Object.entries(plans)) {
+        const base = withoutLanding(auto, auto.byUav[uavId] ?? []);
+        auto.byUav[uavId] = [...base, ...items.map((item) => ({ ...item, id: newId() }))];
+      }
+
+      auto.landing = { summary, warnings: [...(warnings ?? [])], createdAt: Date.now() };
+      auto.landPressedAt = {};
+    },
+
+    /** Remove the landing items (from each DO_LAND_START on). */
+    clearAutoLanding(state) {
+      const auto = state.autoPlan;
+      if (!auto) {
+        return;
+      }
+
+      for (const [uavId, items] of Object.entries(auto.byUav)) {
+        auto.byUav[uavId] = withoutLanding(auto, items);
+      }
+
+      auto.landing = undefined;
+      auto.landPressedAt = {};
+    },
+
+    /** "Land" was confirmed and accepted for this UAV, now. */
+    markLandPressed(state, action: PayloadAction<string>) {
+      if (state.autoPlan) {
+        state.autoPlan.landPressedAt = {
+          ...state.autoPlan.landPressedAt,
+          [action.payload]: Date.now(),
+        };
+      }
     },
   },
 });
@@ -403,14 +522,18 @@ const { actions, reducer } = createSlice({
 export const {
   addPlanItemAt,
   addPlanItemBelow,
+  clearAutoLanding,
   clearAutoPlan,
   forgetUavPlans,
+  markLandPressed,
   movePlanItem,
   removePlanItem,
   replacePlan,
   replaceUavPlans,
   selectPlanItem,
   setAddOnMap,
+  setAutoLanding,
+  setAutoEditUav,
   setAutoPlan,
   setEditUav,
   setHiddenPlans,

@@ -30,6 +30,11 @@ const useStyles = makeStyles(
       color: theme.palette.getContrastText(Colors.warning),
     },
 
+    name: {
+      fontWeight: 'bold',
+      marginRight: 2,
+    },
+
     batteryError: {
       backgroundColor: Colors.error,
       borderRadius: `${theme.shape.borderRadius * 2}px`,
@@ -48,6 +53,7 @@ const BatteryIndicator = ({
   className,
   cellCount,
   formatter,
+  name,
   percentage,
   voltage,
 }) => {
@@ -58,13 +64,15 @@ const BatteryIndicator = ({
   const classes = useStyles();
   const rootClass = clsx(className, classes.root, classes[`battery${status}`]);
 
-  let batteryPercent = (parseFloat(label) / 25.2) * 100;
+  // Battery percentage hidden until the calculation is confirmed
+  // let batteryPercent = (parseFloat(label) / 25.2) * 100;
 
   return (
     <Box fontSize='small' className={rootClass}>
       {batteryIcon}
+      {name && <span className={classes.name}>{name}</span>}
       {label}
-      <Box>{batteryPercent.toFixed(2)} %</Box>
+      {/* <Box>{batteryPercent.toFixed(2)} %</Box> */}
     </Box>
   );
 };
@@ -74,6 +82,8 @@ BatteryIndicator.propTypes = {
   className: PropTypes.string,
   charging: PropTypes.bool,
   formatter: PropTypes.instanceOf(BatteryFormatter),
+  /** Optional battery name shown before the value, e.g. "FW" or "Quad" */
+  name: PropTypes.string,
   percentage: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   voltage: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
 };

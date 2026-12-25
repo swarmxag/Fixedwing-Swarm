@@ -156,6 +156,25 @@ class UAVStatusInfo(TimestampMixin, metaclass=ModelMeta):
         schema["properties"]["SwarmChainLink"] = SwarmChainLink
         schema["properties"]["homeLat"] = homeLat
         schema["properties"]["homeLon"] = homeLon
+        schema["properties"]["batteries"] = {
+            "title": "Batteries",
+            "description": (
+                "Per-battery status from MAVLink BATTERY_STATUS; each item is "
+                "[battery id, voltage in 0.1 V or null, remaining % or null]"
+            ),
+            "type": "array",
+            "items": {"type": "array"},
+        }
+        schema["properties"]["linkQuality"] = {
+            "title": "Telemetry link quality",
+            "description": (
+                "Share of MAVLink packets received over the last 5 seconds, "
+                "from gaps in the packet sequence numbers, in percent"
+            ),
+            "type": "int",
+            "minimum": 0,
+            "maximum": 100,
+        }
         mappers = {"heading": scaled_by(10), "debug": as_base64}
 
     debug: bytes
@@ -171,7 +190,13 @@ class UAVStatusInfo(TimestampMixin, metaclass=ModelMeta):
     velocity: VelocityNED
     velocityXYZ: Optional[VelocityXYZ]
     battery: BatteryInfo
+    batteries: list[list]
+    """Per-battery [id, voltage (0.1 V), percentage] entries from BATTERY_STATUS.
+    Absent from the status until the first BATTERY_STATUS message arrives."""
     rssi: list[int]
+    linkQuality: int
+    """Telemetry link quality in percent. Absent from the status until the
+    first value is known."""
     airspeed: float
     time: int
     bootms: int
@@ -582,6 +607,8 @@ class UAVBase(UAV):
         mode: Optional[str] = None,
         gps: Optional[GPSFixLike] = None,
         battery: Optional[BatteryInfo] = None,
+        batteries: Optional[list[list]] = None,
+        link_quality: Optional[int] = None,
         light: Optional[int] = None,
         errors: Optional[Union[int, Iterable[int]]] = None,
         debug: Optional[bytes] = None,
@@ -675,6 +702,10 @@ class UAVBase(UAV):
             self._status.mode = mode
         if battery is not None:
             self._status.battery.update_from(battery)
+        if batteries is not None:
+            self._status.batteries = [list(entry) for entry in batteries]
+        if link_quality is not None:
+            self._status.linkQuality = int(link_quality)
         if light is not None:
             self._status.light = int(light)
         if errors is not None:

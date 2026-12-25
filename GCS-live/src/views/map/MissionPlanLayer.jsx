@@ -274,9 +274,15 @@ const guidedMarks = (steps, selectedIndex) =>
 const selectEditedItems = (state) => {
   const { scope, common, byUav, editUavId, autoPlan } = state.missionPlan;
   if (scope === 'common') {
-    // An active auto plan is drawn read-only (useOtherPlans), in place of
-    // the common plan, and nothing of it can be dragged.
-    return autoPlan ? EMPTY : common;
+    // An active auto plan replaces the common plan on the map: the auto plan
+    // of the UAV picked for editing is drawn here (draggable), the others
+    // read-only (useOtherPlans). None picked = nothing can be dragged.
+    if (autoPlan) {
+      const id = autoPlan.editUavId;
+      return (id !== undefined && autoPlan.byUav[id]) || EMPTY;
+    }
+
+    return common;
   }
 
   return getUAVIdList(state).includes(editUavId) ? byUav[editUavId] ?? EMPTY : EMPTY;
@@ -314,10 +320,11 @@ const useOtherPlans = () => {
     // its UAV's colour
     if (missionType !== 'guided' && scope === 'common' && autoPlan) {
       const ids = planUavIds(autoPlan.uavIds);
+      const editId = autoPlan.editUavId !== undefined && autoPlan.byUav[autoPlan.editUavId] ? autoPlan.editUavId : null;
       const others = ids
-        .filter((id) => autoPlan.byUav[id]?.length)
+        .filter((id) => id !== editId && autoPlan.byUav[id]?.length)
         .map((id) => ({ uavId: id, color: planColor(id, ids), items: autoPlan.byUav[id] }));
-      return { others, activeColor: null };
+      return { others, activeColor: editId === null ? null : planColor(editId, ids), landTags: true };
     }
 
     if (missionType === 'guided' || scope !== 'individual') {
@@ -332,12 +339,20 @@ const useOtherPlans = () => {
   }, [missionType, scope, byUav, editUavId, hidden, uavIds, autoPlan]);
 };
 
-/** Read-only features of the other UAVs' plans (none of them draggable). */
-const otherPlanFeatures = (others) => {
+/**
+ * Read-only features of the other UAVs' plans (none of them draggable).
+ *
+ * `landTags` (auto plan only): DO_LAND_START, a marker the aircraft does not
+ * fly to, is left out of the path and the VTOL_LAND point is tagged
+ * "Land <UAV>", so each UAV's landing circuit reads loiter → A → B → C → land.
+ */
+const otherPlanFeatures = (others, { landTags = false } = {}) => {
   const out = [];
   for (const { uavId, color, items } of others) {
     const styles = otherStyles(color);
-    const positioned = items.filter(hasPosition);
+    const positioned = items.filter(
+      (item) => hasPosition(item) && !(landTags && item.command === 'DO_LAND_START')
+    );
     const path = positioned.map((item) => mapViewCoordinateFromLonLat([item.lon, item.lat]));
     if (path.length > 1) {
       out.push(
@@ -363,7 +378,13 @@ const otherPlanFeatures = (others) => {
         <Feature
           key={`plan.other.${uavId}.pt.${item.id}`}
           id={`plan-other:${uavId}:pt:${item.id}`}
-          style={k === 0 ? nameTagStyle(color, `UAV ${uavId}`) : styles.point}
+          style={
+            k === 0
+              ? nameTagStyle(color, `UAV ${uavId}`)
+              : landTags && item.command === 'VTOL_LAND'
+                ? nameTagStyle(color, `Land ${uavId}`)
+                : styles.point
+          }
         >
           <geom.Point coordinates={path[k]} />
         </Feature>
@@ -376,11 +397,11 @@ const otherPlanFeatures = (others) => {
 
 export const MissionPlanLayer = () => {
   const marks = usePlanMarks();
-  const { others, activeColor } = useOtherPlans();
+  const { others, activeColor, landTags } = useOtherPlans();
 
   const features = useMemo(() => {
     // The other UAVs' plans first, so the plan being edited is drawn on top.
-    const background = otherPlanFeatures(others);
+    const background = otherPlanFeatures(others, { landTags });
     const out = [];
     const path = [];
     for (const mark of marks) {
@@ -437,7 +458,7 @@ export const MissionPlanLayer = () => {
     }
 
     return [...background, ...out];
-  }, [marks, others, activeColor]);
+  }, [marks, others, activeColor, landTags]);
 
   if (features.length === 0) {
     return null;

@@ -172,7 +172,7 @@ LEASH_MAX_FACTOR = 1.5
 # False -> the old disp_field behaviour.
 BOT_SMOOTH_AVOIDANCE = True
 # Sim units (half-scale): 50 -> avoidance starts 100 m apart.
-BOT_AVOID_RADIUS = 75.0
+BOT_AVOID_RADIUS = 60.0
 # Push straight away at contact; the goal pull is ~15 for comparison.
 BOT_AVOID_GAIN = 20.0
 # Sideways slide at contact -- what actually gets the bots past each other.

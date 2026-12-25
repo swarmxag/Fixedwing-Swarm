@@ -38,6 +38,7 @@ import Clear from '@material-ui/icons/Clear';
 import CloudDownload from '@material-ui/icons/CloudDownload';
 import CloudUpload from '@material-ui/icons/CloudUpload';
 import DeleteSweep from '@material-ui/icons/DeleteSweep';
+import FlightLand from '@material-ui/icons/FlightLand';
 import FlightTakeoff from '@material-ui/icons/FlightTakeoff';
 import FolderOpen from '@material-ui/icons/FolderOpen';
 import Group from '@material-ui/icons/Group';
@@ -66,8 +67,10 @@ import {
 } from '~/features/mission-plan/plan';
 import {
   addPlanItemBelow,
+  clearAutoLanding,
   clearAutoPlan,
   forgetUavPlans,
+  markLandPressed,
   movePlanItem,
   removePlanItem,
   replacePlan,
@@ -75,6 +78,7 @@ import {
   selectPlanItem,
   setEditUav,
   setPlanSetting,
+  setAutoEditUav,
   setScope,
   updatePlanItem,
 } from '~/features/mission-plan/slice';
@@ -102,6 +106,7 @@ import {
   saveTextFile,
   tableStyle,
 } from './common';
+import { LAND_START_COMMAND, LandingDialog, LandingTable, autoLandingSeqs } from './AutoLanding';
 import AutoPlanDialog, { AutoPlanTable } from './AutoPlanDialog';
 import UavPlanList from './UavPlanList';
 
@@ -187,13 +192,19 @@ const AutoPlanEditor = () => {
   const [busy, setBusy] = useState(false);
   const [gotoConfirm, setGotoConfirm] = useState(null); // { seq, command, uavIds }
   const [autoDialog, setAutoDialog] = useState(false);
+  const [landDialog, setLandDialog] = useState(false);
 
   const { scope, settings, editUavId, selectedIndex } = plan;
   // 'common' scope only: the auto planner's per-UAV plans replace the common
   // table (which is kept, unchanged) until "Clear auto plan".
   const autoPlan = scope === 'common' ? plan.autoPlan ?? null : null;
+  // Auto plan: the UAV whose auto plan the table and the map edit (none = all
+  // are shown read-only)
+  const autoEditId = autoPlan?.editUavId && autoPlan.byUav[autoPlan.editUavId] ? autoPlan.editUavId : null;
   const items = autoPlan
-    ? EMPTY
+    ? autoEditId
+      ? autoPlan.byUav[autoEditId]
+      : EMPTY
     : scope === 'common'
       ? plan.common
       : plan.byUav[editUavId] ?? EMPTY;
@@ -214,7 +225,15 @@ const AutoPlanEditor = () => {
       dispatch(setEditUav(null));
     }
   }, [scope, editUavId, allUavIds, dispatch]);
-  const editable = scope === 'common' ? !autoPlan : editUavId !== null;
+  const editable = scope === 'common' ? !autoPlan || autoEditId !== null : editUavId !== null;
+  // Auto plans changed by hand since they were generated
+  const autoEdited = useMemo(
+    () =>
+      autoPlan
+        ? planUavIds(autoPlan.uavIds).filter((id) => (autoPlan.editedAt?.[id] ?? 0) > autoPlan.createdAt)
+        : EMPTY,
+    [autoPlan]
+  );
   const paramLabels = selectedIndex !== null && items[selectedIndex] ? PARAM_LABELS[items[selectedIndex].command] : null;
 
   // Who gets the plan: common -> the selected UAVs, else every UAV;
@@ -267,7 +286,7 @@ const AutoPlanEditor = () => {
     [editUavId, allUavIds]
   );
   // The UAV "Read from UAV" reads (see readFromUav)
-  const readUavId = scope === 'individual' ? editUavId : targets[0] ?? null;
+  const readUavId = scope === 'individual' ? editUavId : autoPlan ? autoEditId : targets[0] ?? null;
 
   // "Read all": only CONNECTED UAVs. A UAV that has a plan in the panel but
   // is not connected has nothing to read, and asking would only produce a
@@ -275,7 +294,15 @@ const AutoPlanEditor = () => {
   const readAllIds = useMemo(() => [...allUavIds].sort(), [allUavIds]);
 
   // "Go to item": the UAVs whose mission this table shows.
-  const gotoTargets = scope === 'common' ? targets : editUavId ? [editUavId] : EMPTY;
+  const gotoTargets = autoPlan
+    ? autoEditId
+      ? [autoEditId]
+      : EMPTY
+    : scope === 'common'
+      ? targets
+      : editUavId
+        ? [editUavId]
+        : EMPTY;
   const gotoItem = selectedIndex !== null && items[selectedIndex] ? items[selectedIndex] : null;
 
   const update = (index, changes) => dispatch(updatePlanItem({ index, changes }));
@@ -543,9 +570,17 @@ const AutoPlanEditor = () => {
   };
 
   /** Mission Planner's "Set WP": row N (seq N on the UAV) becomes current. */
-  const goToItem = async () => {
-    const { seq, command, uavIds } = gotoConfirm;
+  const goToItem = () => {
+    const request = gotoConfirm;
     setGotoConfirm(null);
+    sendGoTo(request);
+  };
+
+  /**
+   * Send `set_current` (confirmed by the operator before). `landing`: it is
+   * the auto plan's "Land", so its time is kept for the next UAV's gap.
+   */
+  const sendGoTo = async ({ seq, command, uavIds, landing = false }) => {
     setBusy(true);
     try {
       const response = await messageHub.sendMessage({
@@ -563,6 +598,13 @@ const AutoPlanEditor = () => {
       const ok = Object.keys(results).filter((id) => results[id]?.ok);
       const failed = Object.keys(results).filter((id) => !results[id]?.ok);
       if (ok.length) {
+        if (landing) {
+          // The next UAV's gap counts from here (the actual "Land")
+          for (const id of ok) {
+            dispatch(markLandPressed(id));
+          }
+        }
+
         dispatch(
           showNotification({
             message: `UAV ${ok.join(', ')}: item ${seq} (${command}) is now the current item`,
@@ -629,11 +671,32 @@ const AutoPlanEditor = () => {
                 Clear auto plan
               </ActionButton>
             )}
+            {autoPlan && (
+              <ActionButton
+                tip='Add items 4–8 to every UAV of the auto plan: a nested landing circuit of its own, stepping down to a straight final into the wind, VTOL land at its own point; lowest UAV first. Sends nothing to the UAVs.'
+                disabled={busy}
+                startIcon={icon(FlightLand)}
+                onClick={() => setLandDialog(true)}
+              >
+                {autoPlan.landing ? 'Landing again' : 'Landing'}
+              </ActionButton>
+            )}
+            {autoPlan?.landing && (
+              <ActionButton
+                tip='Drop the landing items 4–8 (the auto plan items 1–3 stay)'
+                disabled={busy}
+                startIcon={icon(Clear)}
+                onClick={() => dispatch(clearAutoLanding())}
+              >
+                Clear landing
+              </ActionButton>
+            )}
           </>
         )}
       </Toolbar>
 
       <AutoPlanDialog open={autoDialog} uavIds={autoCandidates} onClose={() => setAutoDialog(false)} />
+      {autoPlan && <LandingDialog open={landDialog} autoPlan={autoPlan} onClose={() => setLandDialog(false)} />}
 
       {scope === 'individual' && <UavPlanList staleIds={staleTargets} />}
 
@@ -683,13 +746,93 @@ const AutoPlanEditor = () => {
             {`Plan of UAV ${editUavId}`}
           </span>
         ) : autoPlan ? (
-          `Auto plan · UAV ${planUavIds(autoPlan.uavIds).join(', ')}`
+          `Auto plan · UAV ${planUavIds(autoPlan.uavIds).join(', ')}${autoEditId ? ` · editing UAV ${autoEditId}` : ''}`
         ) : (
           'Plan'
         )}
       </SectionTitle>
       {autoPlan && <AutoPlanTable autoPlan={autoPlan} connectedIds={allUavIds} />}
-      {!autoPlan && (
+      {autoPlan && (
+        <Toolbar style={{ marginTop: 6, alignItems: 'center', gap: 8 }}>
+          <span style={muted}>Edit plan of</span>
+          <ToggleButtonGroup
+            exclusive
+            size='small'
+            value={autoEditId ?? 'all'}
+            aria-label='Auto plan to edit'
+            onChange={(_event, value) => value && dispatch(setAutoEditUav(value === 'all' ? undefined : value))}
+          >
+            <ToggleButton value='all' style={scopeButton} title='Show every auto plan on the map, read-only'>
+              View all
+            </ToggleButton>
+            {planUavIds(autoPlan.uavIds)
+              .filter((id) => autoPlan.byUav[id])
+              .map((id) => (
+                <ToggleButton
+                  key={id}
+                  value={id}
+                  style={scopeButton}
+                  title={`Edit UAV ${id}'s auto plan: in the table below (command, params, lat / long, alt) and by dragging its points on the map`}
+                >
+                  <span
+                    style={{
+                      width: 10,
+                      height: 10,
+                      marginRight: 6,
+                      borderRadius: '50%',
+                      background: planColor(id, planUavIds(autoPlan.uavIds)),
+                      border: '1px solid rgba(0, 0, 0, 0.6)',
+                    }}
+                  />
+                  {`UAV ${id}`}
+                </ToggleButton>
+              ))}
+          </ToggleButtonGroup>
+        </Toolbar>
+      )}
+      {autoPlan && autoEdited.length > 0 && (
+        <Box
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 6,
+            marginTop: 6,
+            padding: '4px 8px',
+            borderRadius: 4,
+            background: TERRAIN_TINT.yellow,
+          }}
+        >
+          <Warning fontSize='small' style={{ color: TERRAIN_ICON.yellow }} />
+          <Typography variant='body2' style={{ fontSize: 12 }}>
+            {`UAV ${autoEdited.join(', ')}: auto plan edited by hand. The planner's separation check, launch delays and landing gaps were made for the plan as generated and do not cover the changes — check the map. "Auto plan again" / "Landing again" re-plans from scratch.`}
+          </Typography>
+        </Box>
+      )}
+      {autoPlan?.landing && (
+        <>
+          <SectionTitle>Landing · lowest first</SectionTitle>
+          <LandingTable
+            autoPlan={autoPlan}
+            busy={busy}
+            // Confirmed in the landing table (with the live checks)
+            onLand={(id) => {
+              const { land } = autoLandingSeqs(autoPlan.byUav[id]);
+              if (land !== null) {
+                sendGoTo({ seq: land, command: LAND_START_COMMAND, uavIds: [id], landing: true });
+              }
+            }}
+            onAbort={(id) => {
+              const { loiter } = autoLandingSeqs(autoPlan.byUav[id]);
+              if (loiter === null) {
+                dispatch(showError(`UAV ${id}: no LOITER_UNLIM before its landing to go back to`));
+              } else {
+                setGotoConfirm({ seq: loiter, command: 'LOITER_UNLIM', uavIds: [id] });
+              }
+            }}
+          />
+        </>
+      )}
+      {(!autoPlan || autoEditId) && (
         <Toolbar
           right={
             <span style={muted}>
@@ -1016,6 +1159,11 @@ const AutoPlanEditor = () => {
           {autoPlan && (
             <Typography gutterBottom variant='body2'>
               {`Auto plan: launch in this order — UAV ${(autoPlan.summary?.launch_order ?? []).join(' → ')} — after the delays shown in the panel. The separation is planned for that order.`}
+            </Typography>
+          )}
+          {autoEdited.length > 0 && (
+            <Typography gutterBottom variant='body2' style={{ color: LOW_ALT_COLOR }}>
+              {`UAV ${autoEdited.join(', ')}: auto plan edited by hand. These changes are written as they are; the planner's separation check does not cover them.`}
             </Typography>
           )}
           {autoChanges?.selectionChanged && (

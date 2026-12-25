@@ -1,6 +1,10 @@
 import { type ErrorCode } from '~/flockwave/errors';
 import { type GPSPosition, type GPSFix } from '~/model/position';
-import { type UAVAge, type UAVBattery } from '~/model/uav';
+import {
+  type UAVAge,
+  type UAVBattery,
+  type UAVBatteryWithId,
+} from '~/model/uav';
 import { type Identifier } from '~/utils/collections';
 import { type Coordinate3D } from '~/utils/math';
 
@@ -33,6 +37,9 @@ import { type Coordinate3D } from '~/utils/math';
 export type StoredUAV = {
   age?: UAVAge;
   battery: UAVBattery;
+  /** Per-battery status from MAVLink BATTERY_STATUS (empty if not reported) */
+  batteries?: UAVBatteryWithId[];
+  linkQuality?: number;
   debugString?: string;
   errors: ErrorCode[];
   gpsFix: GPSFix;

@@ -1204,6 +1204,15 @@ class MAVLinkUAV(UAVBase):
         #: Battery status of the drone
         self._battery = BatteryInfo()
 
+        #: Per-battery status from BATTERY_STATUS messages, keyed by the MAVLink
+        #: battery ID (0 = BATT_*, 1 = BATT2_*, ...). Each value is
+        #: [id, voltage in 0.1 V or None, remaining % or None]
+        self._batteries: dict[int, list] = {}
+
+        #: Last telemetry link quality (%) sent in the status; None until the
+        #: network reports the first value
+        self._link_quality: Optional[int] = None
+
         #: Stores whether we are currently configuring the data stream rates
         #: for the drone. Used to avoid multiple parallel configuration attempts.
         self._configuring_data_streams = False
@@ -1932,6 +1941,50 @@ class MAVLinkUAV(UAVBase):
 
         self.notify_updated()
 
+    def handle_message_battery_status(self, message: MAVLinkMessage):
+        """Handles a BATTERY_STATUS message. ArduPilot sends one per battery
+        monitor, taking turns; ``message.id`` is 0 for BATT_* and 1 for BATT2_*.
+
+        The voltage is the sum of the valid cell voltages (the autopilot puts
+        the total pack voltage in the first slot(s) when it does not measure
+        individual cells), so no cell count has to be configured here.
+        """
+        battery_id = int(message.id)
+
+        # voltages[]: mV, UINT16_MAX = not present
+        millivolts = sum(v for v in message.voltages if v != 65535)
+        # voltages_ext[] (MAVLink 2 extension, cells 11-14): mV, 0 = not present
+        for v in getattr(message, "voltages_ext", None) or ():
+            if 0 < v < 65535:
+                millivolts += v
+
+        voltage = int(round(millivolts / 100)) if millivolts > 0 else None
+        percentage = (
+            int(message.battery_remaining) if message.battery_remaining >= 0 else None
+        )
+
+        entry = [battery_id, voltage, percentage]
+        if self._batteries.get(battery_id) == entry:
+            return
+
+        self._batteries[battery_id] = entry
+        self.update_status(
+            batteries=[self._batteries[key] for key in sorted(self._batteries)]
+        )
+        self.notify_updated()
+
+    def update_link_quality(self, percent: int) -> None:
+        """Updates the telemetry link quality (0-100%, from MAVLink packet
+        sequence gaps, see ``link_quality.py``). Called by the network once per
+        second.
+        """
+        percent = min(max(int(percent), 0), 100)
+        if percent == self._link_quality:
+            return
+        self._link_quality = percent
+        self.update_status(link_quality=percent)
+        self.notify_updated()
+
     def handle_message_system_time(self, message: MAVLinkMessage):
         """Handles an incoming MAVLink SYSTEM_TIME message targeted at this UAV."""
         previous_message = self._get_previous_copy_of_message(message)
@@ -2387,6 +2440,9 @@ class MAVLinkUAV(UAVBase):
         """
         stream_rates = [
             (MAVMessageType.SYS_STATUS, 1),
+            # One battery per message, taking turns: 2 Hz updates each of
+            # two packs (BATT_*, BATT2_*) once a second
+            (MAVMessageType.BATTERY_STATUS, 2),
             (MAVMessageType.GPS_RAW_INT, 1),
             (MAVMessageType.GLOBAL_POSITION_INT, 2),
         ]

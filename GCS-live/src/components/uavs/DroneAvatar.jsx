@@ -39,6 +39,7 @@ const DroneAvatar = connect(
 
         if (variant !== 'full') {
           delete props.batteryStatus;
+          delete props.linkQuality;
           delete props.text;
           delete props.details;
         }

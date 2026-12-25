@@ -13,7 +13,7 @@ multiple independent MAVLink-based drone swarms.
 from collections import defaultdict
 from contextlib import contextmanager, ExitStack
 from logging import Logger
-from time import time_ns
+from time import monotonic, time_ns
 from trio import move_on_after, open_nursery, to_thread
 from trio.abc import ReceiveChannel
 from trio_util import periodic
@@ -40,6 +40,7 @@ from .comm import (
 )
 from .driver import MAVLinkDriver, MAVLinkUAV
 from .enums import MAVAutopilot, MAVComponent, MAVMessageType, MAVState, MAVType
+from .link_quality import LinkQualityMeter
 from .led_lights import MAVLinkLEDLightConfigurationManager
 from .packets import DroneShowStatus
 from .rtk import RTKCorrectionPacketEncoder
@@ -219,6 +220,10 @@ class MAVLinkNetwork:
         self._connections = []
         self._uavs = {}
         self._uav_addresses = {}
+
+        #: Link quality meters, keyed by (connection ID, system ID); fed from
+        #: the sequence numbers of the autopilot packets we receive
+        self._link_meters: dict[tuple[str, int], LinkQualityMeter] = {}
 
         self._rtk_correction_packet_encoder = RTKCorrectionPacketEncoder()
         self._rtk_packet_fragments_signal = None
@@ -402,6 +407,7 @@ class MAVLinkNetwork:
                 # broadcasting the current light configuration to the drones
                 nursery.start_soon(self._scheduled_takeoff_manager.run)
                 nursery.start_soon(self._led_light_configuration_manager.run)
+                nursery.start_soon(self._publish_link_quality)
 
                 # Start the communication manager
                 try:
@@ -659,6 +665,25 @@ class MAVLinkNetwork:
                 HEARTBEAT_SPEC, destination=Channel.PRIMARY, allow_failure=True
             )
 
+    async def _publish_link_quality(self) -> None:
+        """Once per second, sends the telemetry link quality of each UAV (the
+        best of its connections) to the UAV status. A UAV that had data before
+        but sent nothing within the window gets 0%.
+        """
+        async for _ in periodic(1):
+            now = monotonic()
+            best: dict[int, int] = {}
+            for (_, system_id), meter in self._link_meters.items():
+                pct = meter.percent(now)
+                best[system_id] = max(best.get(system_id, 0), pct or 0)
+            for system_id, pct in best.items():
+                uav = self._uavs.get(system_id)
+                if uav:
+                    try:
+                        uav.update_link_quality(pct)
+                    except Exception:
+                        self.log.exception("Error while updating link quality")
+
     async def _handle_inbound_messages(self, channel: ReceiveChannel):
         """Handles inbound MAVLink messages from all the communication links
         that the extension manages.
@@ -700,6 +725,7 @@ class MAVLinkNetwork:
             "RADIO_STATUS": self._handle_message_radio_status,
             "STATUSTEXT": self._handle_message_statustext,
             "SYS_STATUS": self._handle_message_sys_status,
+            "BATTERY_STATUS": self._handle_message_battery_status,
             "TIMESYNC": self._handle_message_timesync,
             "V2_EXTENSION": self._handle_message_v2_extension,
             "VFR_HUD": self._vfr_hud,
@@ -740,6 +766,17 @@ class MAVLinkNetwork:
             )
             if not should_process:
                 continue
+
+            # Count the packet for the link quality (autopilot packets only;
+            # the radio's own RADIO_STATUS has its own sequence counter)
+            if src_component == autopilot_component_id:
+                system_id = message.get_srcSystem()
+                if system_id:
+                    key = (connection_id, system_id)
+                    meter = self._link_meters.get(key)
+                    if meter is None:
+                        meter = self._link_meters[key] = LinkQualityMeter()
+                    meter.add(message.get_seq(), monotonic())
 
             # Update the broadcast address to a subnet-specific one if needed
             if not broadcast_address_updated[connection_id]:
@@ -940,6 +977,13 @@ class MAVLinkNetwork:
         uav = self._find_uav_from_message(message, address)
         if uav:
             uav.handle_message_sys_status(message)
+
+    def _handle_message_battery_status(
+        self, message: MAVLinkMessage, *, connection_id: str, address: Any
+    ):
+        uav = self._find_uav_from_message(message, address)
+        if uav:
+            uav.handle_message_battery_status(message)
 
     def _handle_message_timesync(
         self, message: MAVLinkMessage, *, connection_id: str, address: Any

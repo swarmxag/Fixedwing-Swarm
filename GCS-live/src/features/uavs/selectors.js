@@ -825,6 +825,8 @@ export function getSingleUAVStatusSummary(uav) {
     text,
     textSemantics,
     batteryStatus: uav ? uav.battery : undefined,
+    batteries: uav?.batteries,
+    linkQuality: uav?.linkQuality,
     airspeed,
     mode: uav && uav.mode,
     height: `${uav?.position?.ahl.toFixed(2)}m`,

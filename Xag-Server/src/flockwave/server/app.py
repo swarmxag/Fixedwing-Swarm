@@ -3029,6 +3029,10 @@ async def handle_plan_mission(
         Mission Planner's "Set WP" on each UAV (no mode change).
     action "autoplan": {"uav_ids": [...], "settings": {...}} -> generated
         3-item plans for those UAVs (auto_planner.py); nothing is written.
+    action "landplan": {"uavs": [...], "settings": {...}} -> landing items
+        (DO_LAND_START, 3 WPs, VTOL_LAND) to append to an auto plan, with the
+        landing order, gaps and safe arcs (landing_planner.py); nothing is
+        written.
     """
     from . import mission_plan
 
@@ -3155,6 +3159,29 @@ async def handle_plan_mission(
             except Exception as e:  # never crash the hub
                 log.warning(f"[plan mission] auto planner: {e!r}")
                 result = {"ok": False, "reasons": [f"planner error: {e}"], "warnings": []}
+        response.body["result"] = result
+    elif action == "landplan":
+        # Landing planner (after an auto plan): {"uavs": [{"id", "pad",
+        # "loiter", "radius_flown"}], "settings": {...}} -> landing items per
+        # UAV, order, gaps and safe arcs, or {"ok": False, "reasons"}. Only
+        # the wind of the UAVs that are connected is read; nothing is sent to
+        # any vehicle.
+        from . import auto_planner, landing_planner
+        import trio
+
+        uavs = body.get("uavs") or []
+        snapshots = []
+        for row in uavs:
+            uav = app.find_uav_by_id((row or {}).get("id"))
+            if uav is not None:
+                snapshots.append(auto_planner.snapshot_uav(row["id"], uav))
+        try:
+            result = await trio.to_thread.run_sync(
+                landing_planner.plan_landing, uavs, snapshots, body.get("settings") or {}
+            )
+        except Exception as e:  # never crash the hub
+            log.warning(f"[plan mission] landing planner: {e!r}")
+            result = {"ok": False, "reasons": [f"planner error: {e}"], "warnings": []}
         response.body["result"] = result
     else:
         response.body["error"] = f"unknown action {action!r}"

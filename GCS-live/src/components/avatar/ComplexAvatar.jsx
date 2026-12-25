@@ -111,8 +111,55 @@ const useStyles = makeStyles(
  * in the system that has an ID.
  */
 
+/**
+ * The UAV's battery indicators: battery 1 (FW) from SYS_STATUS as before and,
+ * once the UAV reports it, battery 2 (Quad) from BATTERY_STATUS id 1
+ * (BATT2_*, the VTOL lift pack), shown the same way (voltage only).
+ */
+const AvatarBatteries = ({ batteries, batteryFormatter, batteryStatus }) => {
+  const quadBattery = batteries?.find((b) => b.id === 1);
+  return (
+    <>
+      <BatteryIndicator
+        formatter={batteryFormatter}
+        name={quadBattery ? 'FW' : undefined}
+        {...batteryStatus}
+      />
+      {quadBattery && (
+        <BatteryIndicator
+          formatter={batteryFormatter}
+          name='Quad'
+          voltage={quadBattery.voltage}
+        />
+      )}
+    </>
+  );
+};
+
+const batteriesPropType = PropTypes.arrayOf(
+  PropTypes.shape({
+    id: PropTypes.number,
+    voltage: PropTypes.number,
+    percentage: PropTypes.number,
+  })
+);
+
+AvatarBatteries.propTypes = {
+  batteries: batteriesPropType,
+  batteryFormatter: PropTypes.instanceOf(BatteryFormatter),
+  batteryStatus: PropTypes.object,
+};
+
+/**
+ * Semantics of the telemetry link quality pill: green from 90%, yellow from
+ * 70%, red below.
+ */
+const linkQualitySemantics = (percent) =>
+  percent >= 90 ? 'success' : percent >= 70 ? 'warning' : 'error';
+
 const ComplexAvatar = ({
   AvatarProps,
+  batteries,
   batteryFormatter,
   batteryStatus,
   hint,
@@ -122,6 +169,7 @@ const ComplexAvatar = ({
   gone,
   id,
   label,
+  linkQuality,
   progress,
   secondaryStatus,
   status,
@@ -185,7 +233,16 @@ const ComplexAvatar = ({
       <StatusPill status={textSemantics}>{err}</StatusPill>
       {mode && <StatusPill status={textSemantics}>{mode}</StatusPill>}
       {batteryStatus && (
-        <BatteryIndicator formatter={batteryFormatter} {...batteryStatus} />
+        <AvatarBatteries
+          batteries={batteries}
+          batteryFormatter={batteryFormatter}
+          batteryStatus={batteryStatus}
+        />
+      )}
+      {typeof linkQuality === 'number' && (
+        <StatusPill status={linkQualitySemantics(linkQuality)}>
+          Link {linkQuality}%
+        </StatusPill>
       )}
     </>
   );
@@ -193,6 +250,7 @@ const ComplexAvatar = ({
 
 ComplexAvatar.propTypes = {
   AvatarProps: PropTypes.object,
+  batteries: batteriesPropType,
   batteryFormatter: PropTypes.instanceOf(BatteryFormatter),
   batteryStatus: PropTypes.shape({
     cellCount: PropTypes.number,
@@ -206,6 +264,7 @@ ComplexAvatar.propTypes = {
   gone: PropTypes.bool,
   id: PropTypes.string,
   label: PropTypes.string,
+  linkQuality: PropTypes.number,
   progress: PropTypes.number,
   secondaryStatus: PropTypes.oneOf([
     'off',
