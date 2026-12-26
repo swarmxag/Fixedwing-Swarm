@@ -177,6 +177,24 @@ BOT_AVOID_RADIUS = 60.0
 BOT_AVOID_GAIN = 20.0
 # Sideways slide at contact -- what actually gets the bots past each other.
 BOT_AVOID_TANGENT_GAIN = 25.0
+
+# --- Bots give way early (uav/guidance.py give_way_heading) -----------------
+#
+# smooth_bot_avoidance only reacts inside BOT_AVOID_RADIUS (120 m), less than
+# the 150 m arc a bot needs just to turn: on 25 Dec UAV 1 and UAV 2 crossed
+# 2.3 m apart (10 m height between them). Here each bot looks HORIZON_S
+# ahead; if two would pass closer than SEPARATION_M, the higher UAV id gives
+# way -- it takes the heading nearest its goal whose arc-then-straight track
+# keeps SEPARATION_M (passing behind or in front, whichever is shorter); the
+# lower id holds its course. Only the bot's heading changes: arc turns,
+# pacing and leash are as before. False -> today's behaviour exactly.
+BOT_GIVE_WAY = True
+BOT_GIVE_WAY_SEPARATION_M = 75.0
+BOT_GIVE_WAY_HORIZON_S = 30.0
+# Back to the goal once its direct heading misses by this x SEPARATION_M.
+BOT_GIVE_WAY_CLEAR_FACTOR = 1.3
+# Candidate headings are tried in these steps, nearest the goal first.
+BOT_GIVE_WAY_STEP_DEG = 10.0
 # Upper clamp on the measured dt, so one stalled tick (GUI redraw, mission
 # preempt, a blocking telemetry read) advances the bot by at most this much
 # time's worth of travel instead of teleporting it forward.
@@ -209,6 +227,25 @@ BOT_TURN_LOITER_SCALE = 0.5
 UAV_MAX_BANK_DEG = 60.0
 # Bank-radius speed floor, m/s.
 BOT_TURN_MIN_SPEED_MPS = 20.0
+
+# --- Lane missions: entry end and lane following ---------------------------
+#
+# Search / split / specific split lanes all start at the WEST end of a UAV's
+# strip. Which UAVs start from the east end instead is decided by the SERVER
+# (Xag-Server lane_entry.py, switch NEARER_END there) -- the same decision is
+# used for its GCS preview and sent with the command (";flip=[ids]"), so the
+# flown path always matches the GCS. This side only applies that list
+# (tasks/lane_entry.py); there is deliberately no switch here.
+# On straight lane legs the bot steers at a point on the lane line this far
+# ahead of itself (x its turn radius) instead of at the far lane end, so a bot
+# that is off the lane rejoins it rather than cutting a diagonal across other
+# lanes (guidance.lane_follow_target). False -> steer at the lane end (old).
+LANE_FOLLOW = True
+# 1.5 settled bots onto the lane soonest in a replay of the 25 Dec search
+# (1.0 overshoots after a wide turn, 2.0 converges slower).
+LANE_FOLLOW_LOOKAHEAD_SCALE = 1.5
+# Look-ahead, sim units, while the bot's turn radius is not known.
+LANE_FOLLOW_MIN_LOOKAHEAD_SIM = 50.0
 
 # --- Final-goal -> guided-circle handoff (tasks/runner.py) -----------------
 #

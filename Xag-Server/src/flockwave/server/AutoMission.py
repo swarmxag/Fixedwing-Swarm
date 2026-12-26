@@ -31,6 +31,7 @@ class AutoSplitMission:
         self.TURN_RATE = (self.G * np.tan(self.MAX_BANK_ANGLE)) / self.SPEED  # rad/s
         self.sample_points = []
         self.path = []
+        self.path_ids = []  # UAV id of each self.path entry (lane_entry)
         self.waypoints = []
         self.search_grid = []
         self.GroupSplitting()
@@ -162,6 +163,7 @@ class AutoSplitMission:
         )
         self.sample_points.extend(result)
         self.path.append(result)
+        self.path_ids.append(index)
         self.write_kml(result,index)
         self.write_to_csv(result,is_bezier,index)
         return result

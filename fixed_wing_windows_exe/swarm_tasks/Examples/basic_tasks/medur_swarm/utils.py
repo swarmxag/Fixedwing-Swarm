@@ -66,6 +66,38 @@ def read_specific_line(csv_file_path, line_number):
         return goal
 
 
+FLIP_SUFFIX = ";flip="
+
+
+def split_flip_suffix(text):
+    """(command without its ``;flip=[ids]`` suffix, [UAV ids]).
+
+    The server appends that suffix to search / split / specificsplit: the
+    UAVs whose lane path starts from the east end (tasks/lane_entry.py). No
+    suffix (an older server) -> (text, []): nothing flipped."""
+    if isinstance(text, bytes):
+        text = text.decode("utf-8")
+    body, sep, raw = text.partition(FLIP_SUFFIX)
+    if not sep:
+        return text, []
+    try:
+        flips = [int(u) for u in json.loads(raw)]
+    except (ValueError, TypeError) as e:
+        print("[lane-entry] bad flip list", raw, e)
+        flips = []
+    return body, flips
+
+
+def flying_ids_in_order(selected_uav_ids, selected_indexes):
+    """The selected UAV ids that actually fly (their bot index is in
+    selected_indexes, see selected_swarm_indexes), in the command's order.
+    The strip generator gets exactly these, so every flying UAV has a path
+    file of its own -- a selected UAV left out (not airborne) must not take
+    a strip a flying one then never gets."""
+    flying = {int(state.pos_array[i]) for i in selected_indexes}
+    return [u for u in selected_uav_ids if int(u) in flying]
+
+
 def parse_selected_uav_ids(raw_ids):
     if raw_ids is None:
         return []

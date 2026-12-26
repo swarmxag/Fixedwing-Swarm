@@ -167,7 +167,9 @@ def pursuit_target_with_avoidance(i, b, distance=700):
     except Exception as e:
         print("[pursuit-target] telemetry unavailable for vehicle", i, e)
         return None
-    tx, ty = compute_lookahead_target(b.x, b.y, b.theta, rx / 2, ry / 2, distance=distance)
+    tx, ty = compute_lookahead_target(
+        b.x, b.y, b.theta, rx / 2, ry / 2, distance=distance
+    )
     # Same collision avoidance search and split add to their own targets.
     avoid_x, avoid_y = real_uav_avoidance_vector(i)
     return (tx + avoid_x, ty + avoid_y)
@@ -355,6 +357,292 @@ def smooth_bot_avoidance(i, b, goal):
     return vx, vy
 
 
+# --- Give way early (config.BOT_GIVE_WAY) -----------------------------------
+#
+# smooth_bot_avoidance reacts inside 120 m -- too late for a bot that needs a
+# 150 m arc to turn. Here each bot looks BOT_GIVE_WAY_HORIZON_S ahead. If its
+# track and another aircraft's would pass closer than the separation, it
+# gives way -- takes the heading nearest the one it wants whose
+# arc-then-straight track keeps the separation -- when:
+#   * the other aircraft cannot give way itself: circling its goal (the bot
+#     there only rides ArduPlane's own orbit), idle or finished -- whatever
+#     the UAV ids;
+#   * both can: the higher UAV id gives way, the lower holds its course;
+#   * the other found no way out on its own (then both look for one).
+# A circling aircraft is predicted along its loiter circle, not straight on.
+
+GIVE_WAY_DT_S = 0.5  # prediction sample step
+GIVE_WAY_LIVE_BOT_S = 2.0  # a bot moved within this long is "being flown"
+GIVE_WAY_FALLBACK_SPEED_MPS = 20.0
+GIVE_WAY_FALLBACK_RADIUS_SIM = 75.0  # 150 m, the usual bot turn radius
+
+# Bot index -> {"side": +1 left / -1 right, "other": UAV id}, while it gives way.
+_give_way = {}
+# Bot indexes that found no heading clearing the separation (last tick).
+_give_way_no_escape = set()
+_give_way_sim = [None]  # the simulation the state above belongs to
+# Bot index -> monotonic time it last ran give_way_heading (it can give way).
+_give_way_seen = {}
+
+
+def _uav_id_of(i):
+    pos_array = getattr(state, "pos_array", None) or []
+    return int(pos_array[i]) if i < len(pos_array) else i
+
+
+def _speed_sim(i):
+    """UAV i's groundspeed in sim units per second (half-scale)."""
+    try:
+        speed = float(state.vehicles[i].groundspeed)
+        if math.isfinite(speed) and speed > 1.0:
+            return speed / 2.0
+    except Exception:
+        pass
+    return GIVE_WAY_FALLBACK_SPEED_MPS / 2.0
+
+
+def _live_pose(j):
+    """UAV j's live (x, y, theta) in sim units, or None."""
+    try:
+        vehicle = state.vehicles[j]
+        lat = vehicle.location.global_relative_frame.lat
+        lon = vehicle.location.global_relative_frame.lon
+        heading = float(vehicle.heading)
+        if lat is None or lon is None or not math.isfinite(heading):
+            return None
+        x, y = locatePosition.geoToCart(state.origin, config.END_DISTANCE, [lat, lon])
+    except Exception:
+        return None
+    return x / 2.0, y / 2.0, math.radians(90.0 - heading)
+
+
+def _loiter_circle(j, x, y):
+    """(cx, cy, radius, sign) of the goal circle UAV j is flying, sim units
+    (sign +1 anticlockwise, -1 clockwise), or None if it is not circling."""
+    tasks = getattr(state, "active_goal_tasks", None) or {}
+    task = tasks.get(j)
+    if not task or task.get("type") != "guided_circle" or not task.get("center"):
+        return None
+    cx, cy = task["center"]
+    radius_m = loiter.radius_m(j) or task.get("radius")
+    radius = radius_m / 2.0 if radius_m else math.hypot(x - cx, y - cy)
+    if radius <= 1e-6:
+        return None
+    direction = loiter.direction(j) or task.get("direction") or 1
+    return cx, cy, radius, (-1.0 if direction == 1 else 1.0)  # 1 = clockwise
+
+
+def _straight_track(x, y, theta, speed, steps):
+    step = speed * GIVE_WAY_DT_S
+    ux, uy = math.cos(theta), math.sin(theta)
+    return [(x + ux * step * k, y + uy * step * k) for k in range(1, steps + 1)]
+
+
+def _circle_track(x, y, circle, speed, steps):
+    """Positions every GIVE_WAY_DT_S along the loiter circle, from the
+    aircraft's present angle round its centre."""
+    cx, cy, radius, sign = circle
+    start = math.atan2(y - cy, x - cx)
+    rate = sign * speed / radius
+    return [
+        (
+            cx + radius * math.cos(start + rate * GIVE_WAY_DT_S * k),
+            cy + radius * math.sin(start + rate * GIVE_WAY_DT_S * k),
+        )
+        for k in range(1, steps + 1)
+    ]
+
+
+def _other_aircraft(i, steps):
+    """Every other airborne aircraft as a dict: bot index j, start x/y, its
+    predicted `points` (one per GIVE_WAY_DT_S), whether it `can_yield` itself,
+    and `kind` (for the log).
+      * circling its goal -> its live position, along its loiter circle;
+      * its bot being flown -> the bot, straight on (where its UAV is about to
+        go); it can give way only if that bot runs give_way_heading too;
+      * otherwise -> the UAV's live position and heading, straight on."""
+    now = time.monotonic()
+    others = []
+    for j, other in enumerate(state.s.swarm):
+        if j == i or not airborne.is_airborne(j):
+            continue
+        speed = _speed_sim(j)
+        seen = _give_way_seen.get(j)
+        can_yield = seen is not None and now - seen < GIVE_WAY_LIVE_BOT_S
+        live = None
+        circle = None
+        if not can_yield:
+            live = _live_pose(j)
+            if live is not None:
+                circle = _loiter_circle(j, live[0], live[1])
+        if circle is not None:
+            x, y = live[0], live[1]
+            points = _circle_track(x, y, circle, speed, steps)
+            kind = "circling"
+        else:
+            last = state.bot_step_last_time.get(j)
+            if last is not None and now - last < GIVE_WAY_LIVE_BOT_S:
+                x, y, theta = other.x, other.y, other.theta
+            else:
+                live = live or _live_pose(j)
+                if live is None:
+                    continue
+                x, y, theta = live
+            points = _straight_track(x, y, theta, speed, steps)
+            kind = "flying" if can_yield else "not giving way"
+        others.append(
+            {"j": j, "x": x, "y": y, "points": points, "can_yield": can_yield, "kind": kind}
+        )
+    return others
+
+
+def _own_track(x, y, theta, heading, speed, radius, steps):
+    """Bot positions every GIVE_WAY_DT_S: turning onto `heading` on an arc of
+    `radius`, then straight -- how the bot (arc_limited_turn) would fly it."""
+    points = []
+    max_turn = speed * GIVE_WAY_DT_S / radius
+    for _ in range(steps):
+        turn = max(-max_turn, min(max_turn, _wrap_angle(heading - theta)))
+        mid = theta + turn / 2.0
+        x += speed * GIVE_WAY_DT_S * math.cos(mid)
+        y += speed * GIVE_WAY_DT_S * math.sin(mid)
+        theta += turn
+        points.append((x, y))
+    return points
+
+
+def _closest(track, other):
+    """(smallest distance, along) between a predicted own track and the other
+    aircraft's predicted points, sample by sample in time, sim units. along:
+    where the own bot is then, measured along the other's direction of travel
+    from it -- negative = behind it."""
+    best, along = float("inf"), 0.0
+    px0, py0 = other["x"], other["y"]
+    for (px, py), (ox, oy) in zip(track, other["points"]):
+        dx, dy = px - ox, py - oy
+        d = math.hypot(dx, dy)
+        if d < best:
+            mx, my = ox - px0, oy - py0
+            norm = math.hypot(mx, my) or 1.0
+            best, along = d, (dx * mx + dy * my) / norm
+        px0, py0 = ox, oy
+    return best, along
+
+
+def _yield_reason(other, my_id, helping):
+    """Why this bot must keep clear of `other`, or None if it need not."""
+    j_id = _uav_id_of(other["j"])
+    if not other["can_yield"]:
+        return other["kind"]  # circling / not giving way: it cannot
+    if j_id < my_id:
+        return "lower id"
+    if other["j"] in _give_way_no_escape:
+        return "no way out"
+    if j_id == helping:
+        return "helping"  # keep helping until the pair is clear
+    return None
+
+
+def give_way_heading(i, b, wanted):
+    """Heading bot i should turn towards: `wanted` (the heading it would fly
+    anyway), or -- while giving way -- the free heading nearest to it.
+    Returns (heading, giving_way)."""
+    if not config.BOT_GIVE_WAY or state.s is None:
+        return wanted, False
+    _give_way_seen[i] = time.monotonic()
+    if _give_way_sim[0] is not state.s:  # new mission simulation: start clean
+        _give_way.clear()
+        _give_way_no_escape.clear()
+        _give_way_sim[0] = state.s
+    separation = config.BOT_GIVE_WAY_SEPARATION_M / 2.0  # sim units
+    clear = separation * config.BOT_GIVE_WAY_CLEAR_FACTOR
+    steps = max(1, int(config.BOT_GIVE_WAY_HORIZON_S / GIVE_WAY_DT_S))
+    speed = _speed_sim(i)
+    radius = getattr(b, "turn_radius_sim", None) or GIVE_WAY_FALLBACK_RADIUS_SIM
+    reach = config.BOT_GIVE_WAY_HORIZON_S
+    my_id = _uav_id_of(i)
+    active = _give_way.get(i)
+    helping = active["other"] if active else None
+
+    yield_to = []
+    for other in _other_aircraft(i, steps):
+        ospeed = _speed_sim(other["j"])
+        if math.hypot(other["x"] - b.x, other["y"] - b.y) > (speed + ospeed) * reach + clear:
+            continue  # cannot get near within the horizon
+        reason = _yield_reason(other, my_id, helping)
+        if reason is not None:
+            other["reason"] = reason
+            yield_to.append(other)
+    if not yield_to:
+        _give_way_end(i)
+        return wanted, False
+
+    def worst(heading):
+        """(miss, along, other) against the aircraft it comes closest to."""
+        track = _own_track(b.x, b.y, b.theta, heading, speed, radius, steps)
+        return min(
+            (_closest(track, o) + (o,) for o in yield_to), key=lambda r: r[0]
+        )
+
+    direct = worst(wanted)[0]
+    if active is None and direct >= separation:
+        _give_way_no_escape.discard(i)
+        return wanted, False
+    if active is not None and direct >= clear:
+        _give_way_end(i)
+        return wanted, False
+
+    step = math.radians(config.BOT_GIVE_WAY_STEP_DEG)
+    count = int(math.pi / step)
+    sides = (active["side"],) if active else (-1.0, 1.0)
+    best = None  # the best escape if no heading clears
+    for k in range(1, count + 1):
+        free = []
+        for side in sides:
+            heading = _wrap_angle(wanted + side * k * step)
+            miss, along, other = worst(heading)
+            option = (miss, along, other, heading, side)
+            if miss >= clear:
+                free.append(option)
+            if best is None or miss > best[0]:
+                best = option
+        if free:
+            # Smallest turn first; equally small both ways -> pass BEHIND
+            # the other aircraft (its speeding up then only widens the gap).
+            miss, along, other, heading, side = min(free, key=lambda o: o[1] >= 0)
+            _give_way_no_escape.discard(i)
+            if active is None:
+                _give_way_start(i, side, other, direct, heading, miss, along)
+            return heading, True
+    # Nothing keeps the separation: fly the best escape and let the other
+    # aircraft help (it gives way too from its next tick).
+    miss, along, other, heading, side = best
+    _give_way_no_escape.add(i)
+    if active is None:
+        _give_way_start(i, side, other, direct, heading, miss, along)
+    return heading, True
+
+
+def _give_way_start(i, side, other, direct, heading, miss, along):
+    j = other["j"]
+    _give_way[i] = {"side": side, "other": _uav_id_of(j)}
+    print(
+        f"[give-way] UAV {_uav_id_of(i)} gives way to UAV {_uav_id_of(j)} "
+        f"({other.get('reason', '')}): "
+        f"would pass {2.0 * direct:.0f} m -> heading "
+        f"{(90.0 - math.degrees(heading)) % 360:.0f} deg "
+        f"({'right' if side < 0 else 'left'}), passes "
+        f"{'behind' if along < 0 else 'in front'} at {2.0 * miss:.0f} m"
+    )
+
+
+def _give_way_end(i):
+    active = _give_way.pop(i, None)
+    _give_way_no_escape.discard(i)
+    if active is not None:
+        print(f"[give-way] UAV {_uav_id_of(i)} clear of UAV {active['other']}")
+
+
 GRAVITY_MPS2 = 9.80665
 
 
@@ -447,7 +735,7 @@ def _inside_turn_circle(b, point, side):
     return math.hypot(point[0] - centre_x, point[1] - centre_y) < radius
 
 
-def arc_limited_turn(i, b, goal, desired, step_sim):
+def arc_limited_turn(i, b, goal, desired, step_sim, check_goal=True):
     """Signed heading change (radians) bot i makes this tick towards
     `desired`, so that it flies a circular arc of radius bot_turn_radius_m(i)
     -- the same wide turn its aircraft flies -- whatever its speed.
@@ -461,6 +749,9 @@ def arc_limited_turn(i, b, goal, desired, step_sim):
     straight until the goal falls onto that circle, then turns onto it.
     Intermediate points like that already count as reached (bot_at_waypoint).
 
+    check_goal=False skips that rule: while giving way (give_way_heading)
+    `desired` is a heading away from the goal, not the bearing to it.
+
     Stores the radius on the bot (b.turn_radius_sim, sim units) for
     bot_at_waypoint. None -- the caller then turns instantly, as before --
     when bot_turn_radius_m gives none.
@@ -471,7 +762,7 @@ def arc_limited_turn(i, b, goal, desired, step_sim):
         return None
     error = _wrap_angle(desired - b.theta)
     side = 1.0 if error >= 0 else -1.0
-    if _inside_turn_circle(b, goal, side):
+    if check_goal and _inside_turn_circle(b, goal, side):
         return 0.0
     max_turn = max(step_sim, 0.0) / b.turn_radius_sim
     return max(-max_turn, min(max_turn, error))
@@ -528,6 +819,25 @@ def _stall_due(i):
         return False
     _last_stall_report[i] = now
     return True
+
+
+def _stall_reason(b, probe=1.0):
+    """Why Bot.step() refused to move bot b (see utils/robot.py): its next
+    step crosses a wall of the world, or the spot is taken (another bot or
+    an obstacle). Re-checks a short step along the bot's heading."""
+    sim = getattr(b, "sim", None)
+    if sim is None:
+        return "no simulation"
+    x_ = b.x + probe * math.cos(b.theta)
+    y_ = b.y + probe * math.sin(b.theta)
+    try:
+        if sim.path_crosses_obstacle(b.x, b.y, x_, y_):
+            return "wall"
+        if not sim.check_free(x_, y_, b.size + 0.01, ignore=b):
+            return "occupied"
+    except Exception as e:
+        return f"unknown ({e})"
+    return "no field (zero command)"
 
 
 def advance_bot_with_uav_pacing(i, b, goal, label="", leash=True):
@@ -609,12 +919,21 @@ def advance_bot_with_uav_pacing(i, b, goal, label="", leash=True):
     # The bot turns on its aircraft's loiter-radius arc (arc_limited_turn);
     # not on the loiter ring (leash=False), where the bot only draws the
     # overlay. step_sim is the distance this tick's move covers (leash in).
+    # Give way early to another aircraft (give_way_heading): only the heading
+    # the bot turns towards changes, never the arc, pace or leash.
     turn = None
+    giving_way = False
     if leash:
+        desired, giving_way = give_way_heading(i, b, cmd.dir)
         step_sim = min(cmd.speed, b.max_speed) * step_size
-        turn = arc_limited_turn(i, b, goal, cmd.dir, step_sim)
+        turn = arc_limited_turn(
+            i, b, goal, desired, step_sim, check_goal=not giving_way
+        )
     if turn is None:
-        cmd.exec(b, step_size=step_size)
+        if giving_way:
+            b.move(desired, cmd.speed, step_size=step_size)
+        else:
+            cmd.exec(b, step_size=step_size)
     else:
         _arc_move(b, turn, cmd.speed, step_size)
     moved_m = 2.0 * math.hypot(b.x - before_x, b.y - before_y)
@@ -644,7 +963,7 @@ def advance_bot_with_uav_pacing(i, b, goal, label="", leash=True):
         print(
             f"[bot-stall] bot={i} label={label} cmd_speed={cmd.speed:.3f} "
             f"step={step_size:.2f} pos=({before_x:.2f},{before_y:.2f}) "
-            f"goal=({goal[0]:.2f},{goal[1]:.2f})"
+            f"goal=({goal[0]:.2f},{goal[1]:.2f}) reason={_stall_reason(b)}"
         )
 
     return dis, step_size
@@ -697,7 +1016,13 @@ def advance_bot_on_loiter_circle(i, b, center):
         bank_radius = bank_turn_radius_m(i)
         if bank_radius is not None:
             _fly_loiter_circle(
-                i, b, center, radius_sim, angle, groundspeed * dt / 2.0, bank_radius / 2.0
+                i,
+                b,
+                center,
+                radius_sim,
+                angle,
+                groundspeed * dt / 2.0,
+                bank_radius / 2.0,
             )
             return True
 
@@ -710,7 +1035,9 @@ def advance_bot_on_loiter_circle(i, b, center):
     return True
 
 
-def _fly_loiter_circle(i, b, center, radius_sim, uav_angle, uav_step_sim, bank_radius_sim):
+def _fly_loiter_circle(
+    i, b, center, radius_sim, uav_angle, uav_step_sim, bank_radius_sim
+):
     """Fly bot b round the loiter circle like the aircraft does, no snapping.
 
     Heading: the circle's tangent in the aircraft's own loiter direction
@@ -882,6 +1209,51 @@ def log_curve_guidance(i, line_index, is_curve, curve_guidance):
         )
 
 
+def previous_point(csv_path, index):
+    """(x, y) of the row before `index` in a path file, or None for the first
+    row or an unreadable one -- the start of the leg that ends at `index`."""
+    if not config.LANE_FOLLOW or index is None or int(index) < 1:
+        return None
+    try:
+        row = read_specific_line(csv_path, int(index) - 1)
+        return (row[0][0], row[0][1])
+    except Exception:
+        return None
+
+
+def lane_follow_target(b, prev_point, goal):
+    """Where bot b steers on the straight leg prev_point -> goal: the point
+    L further along the leg than the bot's own projection onto it, never past
+    the goal. A bot that is off the lane (after a turn, an avoidance push or a
+    GPS resync) then curves back onto the lane line instead of flying a
+    diagonal straight at the goal; within L of the goal this is the goal
+    itself, as before. L = LANE_FOLLOW_LOOKAHEAD_SCALE x the bot's turn
+    radius (LANE_FOLLOW_MIN_LOOKAHEAD_SIM while that is not known).
+
+    Returns `goal` unchanged with LANE_FOLLOW off or no usable prev_point.
+    """
+    if not config.LANE_FOLLOW or prev_point is None:
+        return goal
+    px, py = float(prev_point[0]), float(prev_point[1])
+    gx, gy = float(goal[0]), float(goal[1])
+    dx, dy = gx - px, gy - py
+    length = math.hypot(dx, dy)
+    if length < 1e-6:
+        return goal
+    ux, uy = dx / length, dy / length
+    radius = getattr(b, "turn_radius_sim", None)
+    lookahead = (
+        config.LANE_FOLLOW_LOOKAHEAD_SCALE * radius
+        if radius
+        else config.LANE_FOLLOW_MIN_LOOKAHEAD_SIM
+    )
+    along = (b.x - px) * ux + (b.y - py) * uy
+    target_along = max(0.0, along) + lookahead
+    if target_along >= length:
+        return goal
+    return (px + ux * target_along, py + uy * target_along)
+
+
 def bot_at_waypoint(b, goal, sim_radius, is_curve=False):
     """The bot-side "has arrived" box, identical to uav_reached_waypoint's.
 
@@ -928,9 +1300,12 @@ def uav_reached_waypoint(
     return False, None
 
 
-def _drive_vehicle_towards(i, b, guidance_position=None):
+def _drive_vehicle_towards(i, b, guidance_position=None, force=False):
     # Not airborne when this command was given (or disarmed since): send it
-    # nothing -- see uav/airborne.py.
+    # nothing -- see uav/airborne.py. force=True for a one-shot target nothing
+    # will resend (a mission's last point on the tick it finishes): the
+    # 1-per-second rate limit in uav/goto.py would otherwise drop it and the
+    # aircraft keeps orbiting the previous look-ahead point.
     if state.master_flag and i < len(state.vehicles) and airborne.may_command(i):
         position = guidance_position
         if position is None:
@@ -953,4 +1328,4 @@ def _drive_vehicle_towards(i, b, guidance_position=None):
         if alt is None:
             return  # no height known at all (no telemetry): send nothing
         point1 = LocationGlobalRelative(lat, lon, alt)
-        send_goto(state.vehicles[i], point1)  # rate-limited: see uav/goto.py
+        send_goto(state.vehicles[i], point1, force=force)  # rate-limited: uav/goto.py

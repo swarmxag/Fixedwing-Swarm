@@ -26,11 +26,14 @@ from medur_swarm.utils import (
     allocate_drones,
     read_specific_line,
     selected_swarm_indexes,
+    split_flip_suffix,
 )
 from medur_swarm.uav.guidance import (
     advance_bot_with_uav_pacing,
     bot_at_waypoint,
+    lane_follow_target,
     lookahead_distance_sim,
+    previous_point,
     real_uav_avoidance_vector,
     signed_uav_lead,
     uav_reached_waypoint,
@@ -53,6 +56,7 @@ from medur_swarm.tasks.runner import (
 from medur_swarm.communication.dispatch import check_for_new_command
 from medur_swarm.communication import lifecycle
 from medur_swarm.tasks import specific_split
+from medur_swarm.tasks.lane_entry import apply_lane_flips
 
 
 def lookahead_point(x, y, theta, distance=10):
@@ -89,6 +93,8 @@ def start_split_mission(decoded_index):
     path (split arriving while something else is already running) -- a
     fresh top-level split dispatch still uses its own foreground loop
     (run_split_or_specific_split_command), unchanged."""
+    # UAVs the server starts from the east end (same as its GCS preview)
+    decoded_index, flips = split_flip_suffix(decoded_index)
     msg_parts = decoded_index.split("_")
     selected_uav_ids = [int(u) for u in json.loads(msg_parts[2])]
     grid_space = json.loads(msg_parts[3])
@@ -121,6 +127,7 @@ def start_split_mission(decoded_index):
     for bot_index in selected_indexes:
         uav_id = state.pos_array[bot_index]
         csv_paths_by_index[bot_index] = uav_path_csv(uav_id)
+    apply_lane_flips(selected_uav_ids, flips, "split")  # as the server decided
     boundary.check_csv_paths(csv_paths_by_index.values(), "split", restore=plan_backup)
     assign_mission_tasks(csv_paths_by_index, "split")
     print(
@@ -168,17 +175,15 @@ def run_split_or_specific_split_command(data):
     if not (data.startswith(b"split") or data.startswith(b"specificsplit")):
         return
     plan_backup = boundary.snapshot()  # the generators below overwrite path files
+    # UAVs the server starts from the east end (same as its GCS preview)
+    command_text, flips = split_flip_suffix(data)
     if data.startswith(b"specificsplit"):
-        selected_uav_ids = specific_split.parse_and_start_foreground(
-            data.decode("utf-8")
-        )
+        selected_uav_ids = specific_split.parse_and_start_foreground(command_text)
         if selected_uav_ids is None:
             return True
     if data.startswith(b"split"):
         try:
-            decoded_index = data.decode(
-                "utf-8"
-            )  # Assuming utf-8 encoding, adjust if needed
+            decoded_index = command_text
             msg_parts = decoded_index.split("_")
             print("msg_parts", msg_parts, len(msg_parts))
             f = msg_parts[0]  # First coordinate pair
@@ -223,10 +228,13 @@ def run_split_or_specific_split_command(data):
         except Exception as e:
             print("Exception", e)
 
-    _run_split_movement(selected_uav_ids, plan_backup)
+    _run_split_movement(selected_uav_ids, plan_backup, flips)
 
 
-def _run_split_movement(selected_uav_ids, plan_backup=None):
+def _run_split_movement(selected_uav_ids, plan_backup=None, flips=None):
+    # Split and specific split both arrive here with fresh path files: flip
+    # the UAVs the server listed (as its GCS preview), before the fence check.
+    apply_lane_flips(selected_uav_ids, flips, "split")
     # Refuse a plan that leaves the fence -- before any mission state is reset
     # or the simulation rebuilt; the previous path files are put back.
     boundary.check_csv_paths(
@@ -477,6 +485,25 @@ def _run_split_movement(selected_uav_ids, plan_backup=None):
             pacing_target = (
                 next_goal if (already_at_goal and next_goal is not None) else goal
             )
+            if pacing_target is goal and not is_curve:
+                # Straight lane leg: steer along the lane line, not at its end
+                if bot_taking_over:
+                    pacing_target = lane_follow_target(
+                        b,
+                        previous_point(
+                            state.removed_grid_filename[i],
+                            state.removed_grid_path_array_start_val[i],
+                        ),
+                        goal,
+                    )
+                else:
+                    pacing_target = lane_follow_target(
+                        b,
+                        previous_point(
+                            state.all_uav_csv_grid_array[i], state.grid_path_array[i]
+                        ),
+                        goal,
+                    )
             dis, step_size = advance_bot_with_uav_pacing(
                 i, b, pacing_target, label="split"
             )
@@ -519,7 +546,29 @@ def _run_split_movement(selected_uav_ids, plan_backup=None):
                 else:
                     state.grid_path_array[i] += 1
                     print("grid_path_array", state.grid_path_array)
-            if state.master_flag:
+            # This tick completed the UAV's last point (own path, or its
+            # redistributed segment): it gets no more gotos after this one, so
+            # it is sent the last point itself, forced past the rate limit --
+            # not the look-ahead ~500 m past it, which it would then orbit.
+            if bot_taking_over:
+                finished_split = (
+                    state.removed_grid_path_array_start_val[i]
+                    >= state.removed_grid_path_array[i][1]
+                )
+            else:
+                finished_split = state.grid_path_array[i] >= int(num_lines[i])
+            if state.master_flag and finished_split:
+                tx, ty = goal
+                state.uav_lookahead_points[i] = (tx, ty)
+                if airborne.may_command(i):
+                    lat, lon = locatePosition.cartToGeo(
+                        state.origin, config.END_DISTANCE, [tx * 2, ty * 2]
+                    )
+                    alt = heights.height_for(i)
+                    if alt is not None:
+                        point1 = LocationGlobalRelative(lat, lon, alt)
+                        send_goto(state.vehicles[i], point1, force=True)
+            elif state.master_flag:
                 # Pursuit point: a fixed distance ahead of the bot along its
                 # own heading, that the real UAV closes on -- never a point
                 # that runs away from it, and never one that falls behind

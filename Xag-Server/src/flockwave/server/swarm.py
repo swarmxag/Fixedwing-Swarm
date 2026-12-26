@@ -4,6 +4,8 @@ from .search import BezierCurve
 from .AutoMission import AutoSplitMission
 from .SpecificSplitMission import SpecificSplitMission
 from .time import TimeCalculation
+from . import fence_guard, lane_entry
+from .mission_paths import uav_path_csv
 
 
 def fetch_file_content(file_path):
@@ -627,7 +629,26 @@ def takeoff_socket(alt):
     return True
 
 
-def search_socket(points, gridspacing, coverage, ids):
+def _lane_flips(generator, poses):
+    """Decide which UAVs fly their path from the east end (lane_entry.py),
+    mirror those in the generator's preview path and its path files, and
+    return the ;flip=[...] suffix for the command -- one decision for both
+    the GCS preview and the swarm computer, so the two always match."""
+    ids = list(getattr(generator, "path_ids", []) or [])
+    try:
+        # Pure decision: nothing is changed until it has fully succeeded
+        flips = lane_entry.decide_flips(
+            generator.path, ids, poses or {}, origin, fence_guard.check_points
+        )
+    except Exception as e:  # never block the mission on the start-end choice
+        print("[lane-entry] decision failed, no UAV flipped:", e)
+        flips = []
+    # Preview and the command carry the same list from here on
+    lane_entry.apply_flips(generator.path, ids, flips, uav_path_csv)
+    return lane_entry.flip_suffix(flips)
+
+
+def search_socket(points, gridspacing, coverage, ids, poses=None):
     global master_udp, origin
     # global udp_socket,server_address1,server_address2,udp_socket2
     ids = ids or []
@@ -651,18 +672,25 @@ def search_socket(points, gridspacing, coverage, ids):
         + json.dumps(ids)
     )
     print(points, len(ids), gridspacing, coverage, ids)
+    try:
+        curve = BezierCurve(
+            origin=origin,
+            center_latitude=points[0][0],
+            center_longitude=points[0][1],
+            coverage_area=coverage,
+            grid_space=gridspacing,
+            num_of_drones=len(ids),
+            uav_ids=ids,
+        )
+        curve.GridFormation()
+        curve.generate_bezier_curve()
+    except Exception:
+        # No preview: the command still goes out as before, with no flips
+        master_udp.sendto(data.encode(), adderss.get(2))
+        raise
+    # Same start-end decision for the GCS preview and the swarm computer
+    data += _lane_flips(curve, poses)
     master_udp.sendto(data.encode(), adderss.get(2))
-    curve = BezierCurve(
-        origin=origin,
-        center_latitude=points[0][0],
-        center_longitude=points[0][1],
-        coverage_area=coverage,
-        grid_space=gridspacing,
-        num_of_drones=len(ids),
-        uav_ids=ids,
-    )
-    curve.GridFormation()
-    curve.generate_bezier_curve()
     # curve.plot_curve()
     path = curve.return_latlon()
     time_sample = TimeCalculation(
@@ -1348,7 +1376,7 @@ def send_alts(alts):
     return True
 
 
-def splitmission(center_latlon, uavs, gridspace, coverage):
+def splitmission(center_latlon, uavs, gridspace, coverage, poses=None):
     global master_udp, origin
     # group_split_center_lat_lon_array_len(uavs)_grid_space_coverage_area
     for latlon in center_latlon:
@@ -1366,19 +1394,26 @@ def splitmission(center_latlon, uavs, gridspace, coverage):
         + "_"
         + json.dumps(coverage)
     )
+    try:
+        split = AutoSplitMission(
+            origin=origin,
+            center_lat_lons=center_latlon,
+            coverage_area=coverage,
+            drone_list=uavs,
+            grid_spacing=gridspace,
+        )
+    except Exception:
+        # No preview: the command still goes out as before, with no flips
+        master_udp.sendto(data.encode(), adderss.get(2))
+        raise
+    # Same start-end decision for the GCS preview and the swarm computer
+    data += _lane_flips(split, poses)
     master_udp.sendto(data.encode(), adderss.get(2))
-    split = AutoSplitMission(
-        origin=origin,
-        center_lat_lons=center_latlon,
-        coverage_area=coverage,
-        drone_list=uavs,
-        grid_spacing=gridspace,
-    )
     path = split.return_latlon()
     return path
 
 
-def specificsplit(center_latlon, uavs, gridspace, coverage):
+def specificsplit(center_latlon, uavs, gridspace, coverage, poses=None):
     global master_udp, origin
     grid = []
     coverageSpace = []
@@ -1399,6 +1434,8 @@ def specificsplit(center_latlon, uavs, gridspace, coverage):
         grid_spacing=grid,
         coverage_area=coverageSpace,
     )
+    # Same start-end decision for the GCS preview and the swarm computer
+    suffix = _lane_flips(split, poses)
     path = split.return_latlon()
     data = str(
         "specificsplit"
@@ -1410,7 +1447,7 @@ def specificsplit(center_latlon, uavs, gridspace, coverage):
         + json.dumps(grid)
         + "_"
         + json.dumps(coverageSpace)
-    )
+    ) + suffix
     master_udp.sendto(data.encode(), adderss.get(2))
     # split.waypoints/path store (lon, lat) pairs; TimeCalculation's haversine
     # call expects (lat, lon), so swap before estimating flight time.

@@ -12,7 +12,8 @@ from groupsplitspecific import SpecificSplitMission
 
 from medur_swarm import boundary, state
 from medur_swarm.communication import lifecycle
-from medur_swarm.utils import selected_swarm_indexes
+from medur_swarm.utils import selected_swarm_indexes, split_flip_suffix
+from medur_swarm.tasks.lane_entry import apply_lane_flips
 from medur_swarm.tasks.runner import assign_mission_tasks
 
 
@@ -24,6 +25,8 @@ def start_specific_split_mission(decoded_index):
     else is already running) -- a fresh top-level specificsplit dispatch
     still uses its own foreground loop (run_split_or_specific_split_command
     in split.py), unchanged."""
+    # UAVs the server starts from the east end (same as its GCS preview)
+    decoded_index, flips = split_flip_suffix(decoded_index)
     msg_parts = decoded_index.split("_")
     center_lat_lon_array = json.loads(msg_parts[1])
     uav_array = json.loads(msg_parts[2])
@@ -58,6 +61,7 @@ def start_specific_split_mission(decoded_index):
     for bot_index in selected_indexes:
         uav_id = state.pos_array[bot_index]
         csv_paths_by_index[bot_index] = uav_path_csv(uav_id)
+    apply_lane_flips(selected_uav_ids, flips, "specific split")  # as the server decided
     boundary.check_csv_paths(csv_paths_by_index.values(), "split", restore=plan_backup)
     assign_mission_tasks(csv_paths_by_index, "split")
     print(

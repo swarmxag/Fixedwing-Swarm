@@ -1471,7 +1471,9 @@ class SkybrushServer(DaemonApp):
                 points = parameters.get("coords")
                 gridSpacing = parameters.get("gridSpacing")
                 coverage = parameters.get("coverage")
-                path, time_min = search_socket(points, gridSpacing, coverage, ids)
+                path, time_min = search_socket(
+                    points, gridSpacing, coverage, ids, poses=app.lane_entry_poses()
+                )
                 result = path
                 response.body["time"] = time_min
                 # Tags each drone's path with its actual UAV id (path[i] is
@@ -1820,6 +1822,7 @@ class SkybrushServer(DaemonApp):
                             uavs=selectedIds,
                             coverage=coverage,
                             gridspace=gridSpacing,
+                            poses=self.lane_entry_poses(),
                         )
                         response.body["missionByUav"] = {
                             str(uav_id): result[i]
@@ -1886,7 +1889,13 @@ class SkybrushServer(DaemonApp):
                         )
                         result = "uav_coverage_mismatch"
                     else:
-                        path, time = specificsplit(latlon, uavs, gridSpacing, coverage)
+                        path, time = specificsplit(
+                            latlon,
+                            uavs,
+                            gridSpacing,
+                            coverage,
+                            poses=self.lane_entry_poses(),
+                        )
                         print("[spificsplit] specificsplit() returned, UDP sent")
                         result = path
                         response.body["time"] = time
@@ -1957,6 +1966,24 @@ class SkybrushServer(DaemonApp):
     def get_outer_boundary():
         global outer_boundary
         return outer_boundary
+
+    def lane_entry_poses(self):
+        """{UAV id: (lat, lon, heading deg)} from live telemetry, for the
+        lane start-end decision of search / split / specific split
+        (lane_entry.py). UAVs without a position are left out."""
+        poses = {}
+        for uav_id in self.object_registry.ids_by_type(UAV):
+            uav = self.find_uav_by_id(uav_id)
+            try:
+                position = uav.status.position
+                poses[int(uav_id)] = (
+                    position.lat,
+                    position.lon,
+                    uav.status.heading,
+                )
+            except Exception:
+                continue
+        return poses
 
     async def push_takeoff_heights(self, heights):
         """Sends {UAV id: takeoff height} of this takeoff to every swarm node

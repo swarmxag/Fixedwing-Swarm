@@ -30,6 +30,8 @@ from medur_swarm.uav.guidance import (
     pursuit_target_with_avoidance,
     signed_uav_lead,
     bot_at_waypoint,
+    lane_follow_target,
+    previous_point,
     real_uav_avoidance_vector,
     uav_reached_waypoint,
 )
@@ -1662,6 +1664,11 @@ def _drive_mission_task(i, b, task, completed):
     pacing_target = (
         next_goal if (already_at_goal and next_goal is not None) else goal_position
     )
+    if pacing_target is goal_position and not is_curve:
+        # Straight lane leg: steer along the lane line, not at its end
+        pacing_target = lane_follow_target(
+            b, previous_point(task["csv_path"], line_index), goal_position
+        )
     dis, _step_size = advance_bot_with_uav_pacing(i, b, pacing_target, label="mission")
     reached_goal, goal_distance = uav_reached_waypoint(
         i,
@@ -1710,9 +1717,16 @@ def _drive_mission_task(i, b, task, completed):
         # through it (uav_reached_waypoint). A point ahead of a parked bot
         # swings with its jittering heading and the UAV only orbits it, never
         # arriving -- so send the UAV to the point itself (plus avoidance).
+        # The tick it finishes (line_index past the end) is the LAST command
+        # this task ever sends, so it must not be rate-limited away: else the
+        # UAV keeps orbiting the previous look-ahead point, ~500 m past the
+        # last point (25 Dec 17:28, UAV 2 after its search).
         avoid_x, avoid_y = real_uav_avoidance_vector(i)
         _drive_vehicle_towards(
-            i, b, (goal_position[0] + avoid_x, goal_position[1] + avoid_y)
+            i,
+            b,
+            (goal_position[0] + avoid_x, goal_position[1] + avoid_y),
+            force=line_index >= num_lines,
         )
         return
     _drive_vehicle_towards(i, b, pursuit_target_with_avoidance(i, b))

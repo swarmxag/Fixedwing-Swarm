@@ -18,15 +18,19 @@ import swarm_tasks
 from medur_swarm import boundary, config, heights, state
 from medur_swarm.utils import (
     allocate_drones,
+    flying_ids_in_order,
     parse_selected_uav_ids,
     read_origin,
     read_specific_line,
     selected_swarm_indexes,
+    split_flip_suffix,
 )
 from medur_swarm.uav.guidance import (
     advance_bot_with_uav_pacing,
     bot_at_waypoint,
+    lane_follow_target,
     lookahead_distance_sim,
+    previous_point,
     real_uav_avoidance_vector,
     signed_uav_lead,
     uav_reached_waypoint,
@@ -35,6 +39,7 @@ from medur_swarm.uav import airborne, link_monitor, mode_gate
 from medur_swarm.uav.goto import send_goto
 from medur_swarm.uav.telemetry import live_gps_plot_points, sync_bot_headings
 from medur_swarm.uav.management import remove_vehicle
+from medur_swarm.tasks.lane_entry import apply_lane_flips
 from medur_swarm.tasks.runner import (
     assign_mission_tasks,
     keep_diverted_search_work,
@@ -108,6 +113,8 @@ def start_search_mission(decoded_index):
     path (search arriving while something else is already running) --
     a fresh top-level search dispatch still uses its own foreground loop,
     unchanged."""
+    # UAVs the server starts from the east end (same as its GCS preview)
+    decoded_index, flips = split_flip_suffix(decoded_index)
     msg_parts = decoded_index.split(",", 6)
     selected_uav_raw = msg_parts[6] if len(msg_parts) > 6 else None
     f, center_lat, center_lon, num_uavs, grid_space, coverage_area = msg_parts[:6]
@@ -116,6 +123,8 @@ def start_search_mission(decoded_index):
         return False
     selected_indexes = selected_swarm_indexes(selected_uav_ids)
     plan_backup = boundary.snapshot(selected_uav_ids)
+    # Strips for the UAVs that fly it (command order kept), one each
+    selected_uav_ids = flying_ids_in_order(selected_uav_ids, selected_indexes)
     effective_num_uavs = max(1, len(selected_indexes))
     curve = BezierCurveMultiple(
         state.origin,
@@ -129,8 +138,10 @@ def start_search_mission(decoded_index):
     curve.GridFormation()
     curve.generate_bezier_curve()
     csv_paths_by_index = {}
-    for path_slot, bot_index in enumerate(selected_indexes):
-        csv_paths_by_index[bot_index] = uav_path_csv(selected_uav_ids[path_slot])
+    for bot_index in selected_indexes:
+        # Each bot flies the strip generated for ITS OWN UAV id
+        csv_paths_by_index[bot_index] = uav_path_csv(state.pos_array[bot_index])
+    apply_lane_flips(selected_uav_ids, flips, "search")
     boundary.check_csv_paths(csv_paths_by_index.values(), "search", restore=plan_backup)
     assign_mission_tasks(csv_paths_by_index, "search")
     print(
@@ -163,6 +174,8 @@ def run_search_command(data):
     print("data", data)
     decoded_index = data.decode("utf-8")  # Assuming utf-8 encoding, adjust if needed
     print("decoded_index", decoded_index)
+    # UAVs the server starts from the east end (same as its GCS preview)
+    decoded_index, flips = split_flip_suffix(decoded_index)
     msg_parts = decoded_index.split(",", 6)
     selected_uav_raw = msg_parts[6] if len(msg_parts) > 6 else None
     f, center_lat, center_lon, num_uavs, grid_space, coverage_area = msg_parts[:6]
@@ -192,7 +205,9 @@ def run_search_command(data):
     # UAV in pos_array order -- same order effective_num_uavs falls
     # back to num_uavs (== len(pos_array)) for, so the two line up.
     ids_for_curve = (
-        selected_uav_ids if selected_uav_ids else state.pos_array[:effective_num_uavs]
+        flying_ids_in_order(selected_uav_ids, selected_indexes)
+        if selected_uav_ids
+        else state.pos_array[:effective_num_uavs]
     )
     curve = BezierCurveMultiple(
         state.origin,
@@ -205,6 +220,7 @@ def run_search_command(data):
     )
     val = curve.GridFormation()
     path = curve.generate_bezier_curve()
+    apply_lane_flips(ids_for_curve, flips, "search")  # as the server decided
     # Refuse a plan that leaves the fence -- before the simulation is rebuilt or
     # any bot moves; the previous paths/tasks are put back as they were.
     boundary.check_csv_paths(
@@ -247,8 +263,12 @@ def run_search_command(data):
     if state.search_flag_val == 0:
         state.search_flag_val += 1
         csv_file_paths = []
-        for i in range(1, effective_num_uavs + 1):
-            csv_file_paths.append(uav_path_csv(ids_for_curve[i - 1]))
+        # Same order as selected_indexes (the hand-out below pairs them by
+        # position): each bot gets the strip generated for ITS OWN UAV id.
+        # Was ids_for_curve order -- with a GCS selection like [1, 3, 2]
+        # UAV 2 then flew UAV 3's strip and the GCS showed the wrong one.
+        for bot_index in selected_indexes[:effective_num_uavs]:
+            csv_file_paths.append(uav_path_csv(state.pos_array[bot_index]))
         print("csv_file_paths", csv_file_paths)
     state.removed_grid_path_array_index = 0
     print("grid_path_array", state.grid_path_array)
@@ -449,6 +469,25 @@ def run_search_command(data):
             pacing_target = (
                 next_goal if (already_at_goal and next_goal is not None) else goal
             )
+            if pacing_target is goal and not is_curve:
+                # Straight lane leg: steer along the lane line, not at its end
+                if bot_taking_over:
+                    pacing_target = lane_follow_target(
+                        b,
+                        previous_point(
+                            state.removed_grid_filename[i],
+                            state.removed_grid_path_array_start_val[i],
+                        ),
+                        goal,
+                    )
+                else:
+                    pacing_target = lane_follow_target(
+                        b,
+                        previous_point(
+                            state.all_uav_csv_grid_array[i], state.grid_path_array[i]
+                        ),
+                        goal,
+                    )
             dis, step_size = advance_bot_with_uav_pacing(
                 i, b, pacing_target, label="search"
             )
@@ -580,7 +619,10 @@ def run_search_command(data):
                 alt = heights.height_for(i)  # operator's, else its own held height
                 if alt is not None:  # None: no telemetry at all, send nothing
                     point1 = LocationGlobalRelative(lat, lon, alt)
-                    send_goto(state.vehicles[i], point1)  # rate-limited: see uav/goto.py
+                    # The finishing tick's last point is never resent (the
+                    # finished UAV gets no more gotos): force it past the
+                    # rate limit, or the UAV orbits the previous look-ahead.
+                    send_goto(state.vehicles[i], point1, force=finished_search)
 
         state.s.time_elapsed += 1
         if state.master_flag and gui is not None:

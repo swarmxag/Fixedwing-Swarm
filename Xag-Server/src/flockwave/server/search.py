@@ -419,6 +419,7 @@ class BezierCurve:
         # caller doesn't have real ids handy, same as the old behaviour.
         self.uav_ids = list(uav_ids) if uav_ids else list(range(1, num_of_drones + 1))
         self.path = []
+        self.path_ids = []  # UAV id of each self.path entry (lane_entry)
         self.waypoints = []
         self.sample_points = []
         self.search_grid = []
@@ -541,6 +542,7 @@ class BezierCurve:
             )
             self.sample_points.extend(result)
             self.path.append(result)
+            self.path_ids.append(self._uav_id(num + 1))
             self.write_to_csv(result, is_bezier, num + 1)
             self.write_kml(result, num + 1)
         return self.path
